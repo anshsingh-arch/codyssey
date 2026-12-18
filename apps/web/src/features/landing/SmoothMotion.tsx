@@ -1,5 +1,7 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { motion } from 'motion/react'
+
+const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const
 
 export function Reveal({
   children,
@@ -12,10 +14,10 @@ export function Reveal({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.05 }}
-      transition={{ type: 'spring', stiffness: 240, damping: 24, delay }}
+      initial={{ opacity: 0, y: 26, scale: 0.988 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.1, margin: '0px 0px -36px 0px' }}
+      transition={{ duration: 0.7, ease: EASE_OUT_EXPO, delay }}
       className={className}
     >
       {children}
@@ -33,33 +35,24 @@ export function SpotlightCard({
   spotlightColor?: string
 }) {
   const cardRef = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState({ x: 0, y: 0, active: false })
+
+  const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
+    const el = cardRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    el.style.setProperty('--mx', `${e.clientX - rect.left}px`)
+    el.style.setProperty('--my', `${e.clientY - rect.top}px`)
+  }
 
   return (
-    <motion.div
+    <div
       ref={cardRef}
-      onMouseMove={(e) => {
-        if (!cardRef.current) return
-        const rect = cardRef.current.getBoundingClientRect()
-        setPos({
-          x: e.clientX - rect.left,
-          y: e.clientY - rect.top,
-          active: true,
-        })
-      }}
-      onMouseLeave={() => setPos((prev) => ({ ...prev, active: false }))}
-      whileHover={{ y: -4 }}
-      transition={{ type: 'spring', stiffness: 320, damping: 24 }}
-      className={`relative overflow-hidden ${className}`}
+      onMouseMove={handleMouseMove}
+      style={{ '--spotlight-color': spotlightColor } as CSSProperties}
+      className={`nb-spotlight-card nb-card-hover relative overflow-hidden ${className}`}
     >
-      <div
-        className="pointer-events-none absolute -inset-px transition-opacity duration-300"
-        style={{
-          opacity: pos.active ? 1 : 0,
-          background: `radial-gradient(360px circle at ${pos.x}px ${pos.y}px, ${spotlightColor}, transparent 65%)`,
-        }}
-      />
+      <div className="nb-spotlight-layer pointer-events-none absolute -inset-px" aria-hidden="true" />
       <div className="relative z-10 h-full">{children}</div>
-    </motion.div>
+    </div>
   )
 }

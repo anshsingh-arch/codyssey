@@ -1,8 +1,8 @@
 :root {
   font-family: "Segoe UI", system-ui, sans-serif;
   color: #edf1e7;
-  background: #111c1b;
-  color-scheme: dark;
+  background: #fff6ee;
+  color-scheme: light;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 
@@ -10,6 +10,12 @@
   --line: #38534c;
   --surface: #182725;
   --accent: #e4bf84;
+}
+
+.campus-shell {
+  background: #111c1b;
+  color: #edf1e7;
+  color-scheme: dark;
 }
 
 .walk-overlay {

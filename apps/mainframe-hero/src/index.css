@@ -1,0 +1,18 @@
+@import 'tailwindcss';
+
+:root {
+  --font-heading: 'HelveticaNowDisplay-Medium', 'Helvetica Neue', Arial, sans-serif;
+  --font-body: 'HelveticaNowDisplayW01-Rg', 'Helvetica Neue', Arial, sans-serif;
+  /* Codyssey felt palette */
+  --felt-peach: #f7e2d4;
+  --felt-peach-deep: #f3d5c5;
+  --felt-ink: #111111;
+}
+html, body, #root { margin: 0; height: 100%; background: var(--felt-ink); }
+body { font-family: var(--font-body); overflow: hidden; }
+
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Compass, Flame, Sparkles, Trophy, Wallet } from 'lucide-react'
+import { ArrowLeft, Flame, Sparkles, Trophy, Wallet } from 'lucide-react'
+import { CodysseyLogo } from '../../components/CodysseyLogo'
 import { useCampusStore } from '../../state/useCampusStore'
 import { getGraphicsPreset } from '../../world/config/graphics'
 import { navigateCampusUrl } from '../../features/edu/campusRouter'
@@ -43,7 +44,7 @@ export function CampusHud() {
   return (
     <header className="campus-header">
       <div className="campus-brand">
-        <Compass aria-hidden="true" size={24} strokeWidth={1.5} />
+        <CodysseyLogo className="w-8 h-8" variant="dark" />
         <div>
           <p className="wordmark">CODYSSEY</p>
           <h1>Knowledge Campus</h1>

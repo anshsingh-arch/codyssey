@@ -93,11 +93,11 @@
 }
 
 .dash-brand-box {
-  width: 34px;
-  height: 34px;
-  border-radius: 4px;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
   border: 2px solid var(--arc-ink);
-  background: var(--arc-orange);
+  background: #fff8f0;
   color: var(--arc-ink);
   display: grid;
   place-items: center;

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { CodysseyLogo } from "../../../components/CodysseyLogo"
 
 /**
  * Doodle Crew Footer — a site footer drawn like the last page of a sketchbook.
@@ -167,6 +168,7 @@ export interface CrewMember {
 export interface FooterLink {
   label: string
   href?: string
+  onClick?: () => void
 }
 
 export interface FooterColumn {
@@ -174,11 +176,15 @@ export interface FooterColumn {
   links: FooterLink[]
 }
 
+export type ContactIconKind = "whatsapp" | "instagram" | "gmail"
+
 export interface FooterAction {
   label: string
   href?: string
   icon?: DoodleKind
-  variant?: "solid" | "outline"
+  contactIcon?: ContactIconKind
+  external?: boolean
+  variant?: "solid" | "outline" | "contact"
   onClick?: () => void
 }
 
@@ -499,7 +505,14 @@ const measure = (word: string, family: string): Metrics | null => {
 const useIso = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect
 
 const Link = ({ link, className }: { link: FooterLink; className?: string }) =>
-  link.href ? (
+  link.onClick ? (
+    <button type="button" className={className} onClick={link.onClick}>
+      <span>{link.label}</span>
+      <svg className="dcf-squiggle" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+        <path pathLength={1} d="M1 5 C10 1 16 7 25 4 S40 1 50 4 S66 7 75 4 S90 1 99 4" />
+      </svg>
+    </button>
+  ) : link.href ? (
     <a className={className} href={link.href}>
       <span>{link.label}</span>
       <svg className="dcf-squiggle" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
@@ -940,16 +953,7 @@ export default function DoodleCrewFooter({
       <div className="dcf-top dcf-rise" style={{ "--d": "0ms" } as React.CSSProperties}>
         <div className="dcf-brand">
           <span className="dcf-logo" aria-hidden="true">
-            <svg viewBox="-60 -150 120 120" width="30" height="30">
-              <g className="dcf-art">
-                <path d="M-30 -104 C-40 -112 -44 -124 -40 -138 C-32 -129 -22 -122 -13 -114 Z" />
-                <path d="M18 -114 C26 -124 36 -130 47 -133 C45 -120 41 -110 32 -101 Z" />
-                <path d="M-44 -30 C-54 -56 -54 -70 -42 -90 C-32 -110 -14 -118 2 -118 C22 -118 40 -108 48 -88 C58 -68 56 -54 48 -30 Z" />
-                <circle className="k" cx="-15" cy="-84" r="5.5" />
-                <circle className="k" cx="13" cy="-86" r="5.5" />
-                <path className="n" d="M-12 -66 C-6 -60 6 -60 12 -67" />
-              </g>
-            </svg>
+            <CodysseyLogo className="w-7 h-7" variant="light" />
           </span>
           <span className="dcf-brandname">{brand}</span>
         </div>
@@ -1114,16 +1118,50 @@ export default function DoodleCrewFooter({
           {actions.length > 0 && (
             <div className="dcf-actions">
               {actions.map((a, k) => {
+                const contactSvg =
+                  a.contactIcon === "whatsapp" ? (
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                      <path d="M9.5 9.5c.3 1.8 2.2 3.7 4 4l1.2-.9c.3-.2.7-.2 1 0l1.3.9c.3.2.4.6.2.9-.5.9-1.5 1.4-2.6 1.2-2.7-.5-5.3-3.1-5.8-5.8-.2-1.1.3-2.1 1.2-2.6.3-.2.7-.1.9.2l.9 1.3c.2.3.2.7 0 1l-.9 1.2" />
+                    </svg>
+                  ) : a.contactIcon === "instagram" ? (
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                      <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                    </svg>
+                  ) : a.contactIcon === "gmail" ? (
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="2" y="4" width="20" height="16" rx="2" />
+                      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                    </svg>
+                  ) : null
+
                 const inner = (
                   <>
-                    {a.icon && <DoodleIcon kind={a.icon} />}
+                    {contactSvg ? (
+                      <span className="dcf-contact-icon">{contactSvg}</span>
+                    ) : (
+                      a.icon && <DoodleIcon kind={a.icon} />
+                    )}
                     <span>{a.label}</span>
                   </>
                 )
-                const cls = "dcf-btn dcf-pop " + (a.variant === "outline" ? "is-outline" : "is-solid")
+                const cls =
+                  a.variant === "contact"
+                    ? "dcf-btn is-contact"
+                    : "dcf-btn dcf-pop " + (a.variant === "outline" ? "is-outline" : "is-solid")
                 const st = { "--d": tl.action(k) + "ms" } as React.CSSProperties
                 return a.href ? (
-                  <a key={a.label} className={cls} style={st} href={a.href} onClick={a.onClick}>
+                  <a
+                    key={a.label}
+                    className={cls}
+                    style={st}
+                    href={a.href}
+                    target={a.external ? "_blank" : undefined}
+                    rel={a.external ? "noopener noreferrer" : undefined}
+                    onClick={a.onClick}
+                  >
                     {inner}
                   </a>
                 ) : (
@@ -1190,10 +1228,11 @@ const CSS =
   ".dcf-coltitle{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px}" +
   ".dcf-col li{margin:0 0 7px}" +
   ".dcf-link{position:relative;display:inline-block;font-size:14px;font-weight:550;color:var(--dcf-soft);padding:2px 0;transition:color .2s}" +
-  ".dcf-link:hover{color:var(--dcf-ink)}" +
+  ".dcf button.dcf-link{min-height:0;background:transparent;border:0;border-radius:0;padding:2px 0;color:var(--dcf-soft);font-size:14px;font-weight:550;cursor:pointer}" +
+  ".dcf-link:hover,.dcf button.dcf-link:hover{color:var(--dcf-ink);background:transparent;border-color:transparent}" +
   ".dcf-squiggle{position:absolute;left:-2px;right:-2px;bottom:-4px;width:calc(100% + 4px);height:7px;pointer-events:none}" +
-  ".dcf-squiggle path{fill:none;stroke:var(--dcf-accent);stroke-width:2.2;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .35s cubic-bezier(.4,0,.2,1)}" +
-  ".dcf-link:hover .dcf-squiggle path,.dcf-link:focus-visible .dcf-squiggle path{stroke-dashoffset:0}" +
+  ".dcf-squiggle path{fill:none;stroke:var(--dcf-accent);stroke-width:2.2;stroke-linecap:round;stroke-dasharray:1.05;stroke-dashoffset:1.05;opacity:0;transition:stroke-dashoffset .35s cubic-bezier(.4,0,.2,1),opacity .12s ease}" +
+  ".dcf-link:hover .dcf-squiggle path,.dcf-link:focus-visible .dcf-squiggle path{stroke-dashoffset:0;opacity:1}" +
   ".dcf-world{position:relative;flex:1;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(22px,4vw,48px) var(--dcf-pad) 0;max-width:1360px;width:100%;margin:0 auto}" +
   ".dcf-stage{position:relative;z-index:1}" +
   ".dcf-svg{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none}" +
@@ -1230,10 +1269,11 @@ const CSS =
   ".dcf-doodle svg,.dcf-icon{display:block;stroke:var(--dcf-ink);stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}" +
   ".dcf-doodle svg{width:100%;height:100%;filter:drop-shadow(2px 2px 0 color-mix(in oklab,var(--dcf-ink) 18%,transparent))}" +
   ".dcf-paperfill{fill:var(--dcf-bg)}" +
-  ".dcf-cta{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;gap:20px;padding:clamp(20px,3vw,34px) 0 clamp(30px,4vw,48px);text-align:center}" +
-  ".dcf-tagline{font-family:var(--dcf-serif);font-size:clamp(17px,1.9vw,22px);line-height:1.4;letter-spacing:-.005em;max-width:44ch;text-wrap:balance}" +
+  ".dcf-cta{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;padding:clamp(28px,4vw,44px) 0 clamp(36px,5vw,56px);text-align:center}" +
+  ".dcf-tagline{font-family:var(--dcf-font);font-size:clamp(24px,2.5vw,32px);font-weight:800;line-height:1.2;letter-spacing:-.025em;color:var(--dcf-ink);margin:0}" +
   ".dcf-word{display:inline-block;white-space:pre}" +
-  ".dcf-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}" +
+  ".dcf-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;width:100%;max-width:960px}" +
+  ".dcf-actions:has(.is-contact){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}" +
   ".dcf-btn{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 20px 0 16px;border-radius:999px;border:2px solid var(--dcf-ink);font-size:14.5px;font-weight:750;letter-spacing:-.01em;box-shadow:0 3px 0 var(--dcf-ink);transition:transform .18s cubic-bezier(.3,1.4,.5,1),box-shadow .18s cubic-bezier(.3,1.4,.5,1)}" +
   ".dcf-btn.is-outline{background:var(--dcf-bg);color:var(--dcf-ink)}" +
   ".dcf-btn.is-solid{background:var(--dcf-ink);color:var(--dcf-bg);box-shadow:0 3px 0 var(--dcf-accent)}" +
@@ -1243,6 +1283,13 @@ const CSS =
   ".dcf-btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--dcf-ink);transition-duration:.06s}" +
   ".dcf-btn.is-solid:active{box-shadow:0 1px 0 var(--dcf-accent)}" +
   ".dcf-btn:hover .dcf-icon{animation:dcf-wiggle .5s ease-in-out}" +
+  ".dcf-btn.is-contact{position:relative;overflow:hidden;width:100%;height:auto;min-height:64px;padding:12px 18px;gap:14px;justify-content:flex-start;border-radius:18px;background:#ffffff;color:var(--dcf-ink);box-shadow:0 4px 0 var(--dcf-ink);font-size:15px;font-weight:700;text-align:left;will-change:transform;transition:transform .18s ease,box-shadow .18s ease,background-color .16s ease}" +
+  ".dcf-btn.is-contact::after{content:'';position:absolute;top:-20%;bottom:-20%;left:0;width:40%;background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,201,109,.35) 50%,rgba(255,255,255,0) 100%);transform:translateX(-160%) skewX(-24deg);pointer-events:none;transition:transform .55s cubic-bezier(.22,1,.36,1)}" +
+  ".dcf-btn.is-contact:hover{background:#fffdf8;transform:translateY(-2.5px) scale(1.015);box-shadow:0 6px 0 var(--dcf-ink)}" +
+  ".dcf-btn.is-contact:hover::after{transform:translateX(300%) skewX(-24deg)}" +
+  ".dcf-btn.is-contact:active{transform:translateY(1px) scale(.995);box-shadow:0 2px 0 var(--dcf-ink);transition-duration:.06s}" +
+  ".dcf-contact-icon{position:relative;z-index:1;display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;border:2px solid var(--dcf-ink);background:#f7e2d4;color:var(--dcf-ink);transition:transform .16s ease,background-color .16s ease}" +
+  ".dcf-btn.is-contact:hover .dcf-contact-icon{background:#ffd88a;transform:scale(1.06) rotate(-3deg)}" +
   ".dcf-bar{position:relative;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:10px 26px;padding:18px var(--dcf-pad) 22px;max-width:1360px;width:100%;margin:0 auto;border-top:1.5px dashed var(--dcf-line);font-size:13px}" +
   ".dcf-copy{color:var(--dcf-soft);margin-right:auto}" +
   ".dcf-inline{display:flex;flex-wrap:wrap;gap:4px 18px}" +
@@ -1285,6 +1332,6 @@ const CSS =
   "@keyframes dcf-bubble{from{opacity:0;scale:.6}to{opacity:1;scale:1}}" +
   "@keyframes dcf-wiggle{0%,100%{transform:none}30%{transform:rotate(-14deg) scale(1.15)}60%{transform:rotate(10deg)}}" +
   "@keyframes dcf-up{0%,100%{transform:none}50%{transform:translateY(-3px)}}" +
-  "@media (max-width:860px){.dcf-top{grid-template-columns:1fr;grid-template-rows:auto}.dcf-brand,.dcf-blurb,.dcf-cols{grid-column:1;grid-row:auto}.dcf-cols{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px;row-gap:22px}.dcf-copy{width:100%;margin-right:0}}" +
+  "@media (max-width:860px){.dcf-top{grid-template-columns:1fr;grid-template-rows:auto}.dcf-brand,.dcf-blurb,.dcf-cols{grid-column:1;grid-row:auto}.dcf-cols{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px;row-gap:22px}.dcf-copy{width:100%;margin-right:0}.dcf-actions:has(.is-contact){grid-template-columns:1fr;max-width:440px}}" +
   "@media (max-width:480px){.dcf-btn{height:42px;font-size:13.5px;padding:0 16px 0 13px}.dcf-bubble{font-size:12px;padding:6px 10px}.dcf-totop span{display:none}}" +
   "@media (prefers-reduced-motion:reduce){.dcf *,.dcf *::before,.dcf *::after{animation:none!important;transition:none!important}.dcf .dcf-letter,.dcf .dcf-arrive,.dcf .dcf-word,.dcf .dcf-pop,.dcf .dcf-rise,.dcf .dcf-fade,.dcf .dcf-doodle-in{opacity:1!important}.dcf .dcf-draw{stroke-dashoffset:0!important}.dcf .dcf-dust{opacity:0!important}}"

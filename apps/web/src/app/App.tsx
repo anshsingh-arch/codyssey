@@ -206,7 +206,7 @@ export default function App() {
 
   if (isLandingRoute(pathname)) {
     return (
-      <Suspense fallback={<div className="viewport-message" role="status">Loading CODYSSEY…</div>}>
+      <Suspense fallback={null}>
         <LandingPage />
       </Suspense>
     )

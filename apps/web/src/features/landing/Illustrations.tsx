@@ -1,115 +1,11 @@
+import { CodysseyLogo } from '../../components/CodysseyLogo'
+
 export function MascotLogo({ className = 'w-9 h-9' }: { className?: string }) {
   return (
     <div
-      className={`relative inline-flex items-center justify-center transition-transform duration-300 ease-out hover:[transform:perspective(260px)_rotateX(10deg)_rotateY(-12deg)_scale(1.06)] ${className}`}
-      style={{ transformStyle: 'preserve-3d' }}
+      className={`relative inline-flex items-center justify-center transition-transform duration-300 ease-out hover:scale-105 ${className}`}
     >
-      <svg
-        viewBox="0 0 68 68"
-        className="h-full w-full drop-shadow-[0_4px_4px_rgba(17,17,17,0.22)]"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <defs>
-          <linearGradient id="cubeTop3D" x1="16" y1="8" x2="50" y2="30" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FFE08C" />
-            <stop offset="55%" stopColor="#FDB94E" />
-            <stop offset="100%" stopColor="#E69828" />
-          </linearGradient>
-          <linearGradient id="cubeMint3D" x1="10" y1="22" x2="31" y2="44" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#BDF5D2" />
-            <stop offset="60%" stopColor="#9EE5B8" />
-            <stop offset="100%" stopColor="#72C994" />
-          </linearGradient>
-          <linearGradient id="cubeLav3D" x1="14" y1="36" x2="32" y2="57" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#E2D0FD" />
-            <stop offset="60%" stopColor="#CBB2FA" />
-            <stop offset="100%" stopColor="#A383E3" />
-          </linearGradient>
-          <linearGradient id="cubeCoral3D" x1="34" y1="26" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FF9B91" />
-            <stop offset="55%" stopColor="#FF786C" />
-            <stop offset="100%" stopColor="#E05246" />
-          </linearGradient>
-        </defs>
-
-        {/* 3D Extruded Back Depth Layer */}
-        <path
-          d="M55 23.2L36.3 12.4C35.2 11.8 33.8 11.8 32.7 12.4L14 23.2C12.9 23.8 12.3 25 12.3 26.3V46.2C12.3 47.5 12.9 48.7 14 49.3L32.7 60.1C33.8 60.7 35.2 60.7 36.3 60.1L55 49.3C56.1 48.7 56.7 47.5 56.7 46.2V30.6C56.7 29.2 55.3 28.2 54 28.9L37 38.5C36.1 39 35.5 40 35.5 41V59.5"
-          fill="#111111"
-          stroke="#111111"
-          strokeWidth="4.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          opacity="0.92"
-        />
-
-        {/* Inner 'C' Recess Shadow */}
-        <path
-          d="M32 32.5L51.5 22L53.5 26.5L35 37L32 32.5Z"
-          fill="#E5D6C8"
-          stroke="#111111"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-
-        {/* Top Amber 3D Facet */}
-        <path
-          d="M32 7.5L51.5 18.7C52.8 19.4 52.8 21.2 51.5 22L34.5 31.6C33 32.4 31 32.4 29.5 31.6L12.5 22C11.2 21.2 11.2 19.4 12.5 18.7L32 7.5Z"
-          fill="url(#cubeTop3D)"
-        />
-        {/* Top Facet Specular Highlight */}
-        <path
-          d="M15.5 19.5L31.5 10.3C32 10 32.6 10 33.1 10.3L48.5 19.2"
-          stroke="#FFF5D6"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          opacity="0.8"
-        />
-
-        {/* Left Mint 3D Facet */}
-        <path d="M11 22.8L29.5 33.2L11 43.8V22.8Z" fill="url(#cubeMint3D)" />
-        <path d="M13 25.5V40.5" stroke="#E4FCEB" strokeWidth="1.5" strokeLinecap="round" opacity="0.7" />
-
-        {/* Bottom-Left Lavender 3D Facet */}
-        <path d="M12.5 45.2L31 34.8V56.2L12.5 45.2Z" fill="url(#cubeLav3D)" />
-
-        {/* Right-Bottom Coral 3D Facet */}
-        <path
-          d="M35.5 34.5L52 25.2C53.2 24.5 54 25.4 54 26.8V44.2C54 45.6 53.2 46.8 52 47.5L35.5 56.8C34.2 57.5 33.5 56.6 33.5 55.2V37.2C33.5 35.8 34.2 35.2 35.5 34.5Z"
-          fill="url(#cubeCoral3D)"
-        />
-        {/* Coral Inner Rim Highlight */}
-        <path
-          d="M36 36.8L51.5 28.1"
-          stroke="#FFD2CE"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          opacity="0.75"
-        />
-
-        {/* Thick Isometric Outer Hexagon & Open 'C' Inner Strokes */}
-        <path
-          d="M52.5 20.2L33.8 9.4C32.7 8.8 31.3 8.8 30.2 9.4L11.5 20.2C10.4 20.8 9.8 22 9.8 23.3V43.2C9.8 44.5 10.4 45.7 11.5 46.3L30.2 57.1C31.3 57.7 32.7 57.7 33.8 57.1L52.5 46.3C53.6 45.7 54.2 44.5 54.2 43.2V27.6C54.2 26.2 52.8 25.2 51.5 25.9L34.5 35.5C33.6 36 33 37 33 38V56.5"
-          stroke="#111111"
-          strokeWidth="4.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M11 21.5L30.5 32.5C31.5 33 32.8 33 33.8 32.5L52.2 21.8"
-          stroke="#111111"
-          strokeWidth="4.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M11 45L31 33.5"
-          stroke="#111111"
-          strokeWidth="4.2"
-          strokeLinecap="round"
-        />
-      </svg>
+      <CodysseyLogo className="h-full w-full" variant="light" />
     </div>
   )
 }
@@ -179,7 +75,7 @@ export function Classroom3DIllustration() {
       <circle cx="190" cy="70" r="4" fill="#FFC96D" />
       <circle cx="204" cy="70" r="4" fill="#4ADE80" />
       <rect x="340" y="64" width="76" height="14" rx="7" fill="#32324A" />
-      <text x="352" y="74" fill="#A7F3D0" fontSize="8" fontFamily="monospace" fontWeight="bold">SDE LIVE</text>
+      <text x="349" y="74" fill="#A7F3D0" fontSize="8" fontFamily="monospace" fontWeight="bold">ASTRA LIVE</text>
 
       {/* Code lines on board */}
       <rect x="176" y="90" width="90" height="8" rx="4" fill="#FF7A70" />
@@ -191,7 +87,7 @@ export function Classroom3DIllustration() {
       <rect x="358" y="112" width="56" height="48" rx="8" fill="#2E2E46" stroke="#7CE0B8" strokeWidth="1.5" />
       <path d="M372 138L382 128L392 136L402 122" stroke="#7CE0B8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
 
-      {/* Prof. Molt AI Tutor (Voxel Character at podium) */}
+      {/* Astra AI Mentor (Voxel Character at podium) */}
       <g transform="translate(442, 138)">
         {/* Podium */}
         <rect x="6" y="66" width="64" height="54" rx="8" fill="#FFC96D" stroke="#30251D" strokeWidth="2.5" />
@@ -205,7 +101,7 @@ export function Classroom3DIllustration() {
         <rect x="16" y="42" width="44" height="24" rx="6" fill="#FF675F" stroke="#30251D" strokeWidth="2.5" />
         {/* Speech bubble */}
         <rect x="-26" y="-20" width="66" height="24" rx="12" fill="#FFFFFF" stroke="#30251D" strokeWidth="2" />
-        <text x="-14" y="-4" fill="#111111" fontSize="9" fontWeight="bold" fontFamily="sans-serif">Prof. Molt</text>
+        <text x="-11" y="-4" fill="#111111" fontSize="9" fontWeight="bold" fontFamily="sans-serif">Astra AI</text>
       </g>
 
       {/* Student Desks Row */}
@@ -416,7 +312,7 @@ export function MacBookTerminalIllustration() {
           </div>
           <div className="flex items-center gap-2 text-[#4ADE80] font-bold">
             <span>✓ 14/14 integration tests passed</span>
-            <span className="inline-block h-3.5 w-1.5 animate-pulse bg-[#FFC96D]" />
+            <span className="inline-block h-3.5 w-1.5 bg-[#FFC96D]" />
           </div>
         </div>
       </div>
@@ -506,13 +402,13 @@ export function CodeBattleIllustration() {
       {/* Top Arena Header */}
       <div className="flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-[#1F1F2E] px-3.5 py-2.5">
         <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#FF5A5F] animate-ping" />
-          <span className="text-[11px] font-black uppercase tracking-[0.14em] text-[#FFC96D]">
-            CODE BATTLE · LIVE
+          <span className="h-2.5 w-2.5 rounded-full bg-[#FF5A5F]" />
+          <span className="text-[11px] font-bold tracking-[0.06em] text-[#FFC96D]">
+            Code Battle · Timed Duel
           </span>
         </div>
-        <div className="rounded-lg border border-[#FFC96D]/40 bg-[#FFC96D]/15 px-2.5 py-0.5 font-mono text-xs font-bold text-[#FFC96D]">
-          ⏱ 04:32
+        <div className="rounded-lg border border-[#FFC96D]/40 bg-[#FFC96D]/15 px-2.5 py-0.5 font-mono text-xs font-bold text-[#FFC96D] tabular-nums">
+          04:32
         </div>
       </div>
 
@@ -558,7 +454,7 @@ export function CodeBattleIllustration() {
 
       {/* Bottom Live Leaderboard / XP Strip */}
       <div className="flex items-center justify-between rounded-xl border border-white/15 bg-[#1F1F2E] px-3.5 py-2 text-[11px]">
-        <span className="font-bold text-white/80">🏆 Winner Reward: +250 Cohort XP</span>
+        <span className="font-semibold text-white/85">+250 Campus XP · Mastery Stamp</span>
         <span className="rounded-full bg-[#4ADE80]/20 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#4ADE80]">
           TESTS PASSING
         </span>
@@ -572,40 +468,40 @@ export function CertificateCardIllustration() {
     <div className="relative w-full rounded-2xl border-2 border-[#111] bg-[#FFFDF9] p-6 sm:p-8 shadow-[0_8px_0_#111] text-[#111]">
       <div className="rounded-xl border-2 border-dashed border-[#D9AE63] bg-[#FFF8EE] p-5 sm:p-6">
         <div className="flex items-center justify-between gap-4 border-b border-[#E5D3B3] pb-4">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             <MascotLogo className="w-8 h-8" />
             <div>
-              <div className="font-display text-sm font-black tracking-tight">CODYSSEY</div>
-              <div className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#684D30]">
-                SDE Cohort Program
+              <div className="font-display text-sm font-bold tracking-tight">CODYSSEY</div>
+              <div className="text-[10px] font-semibold text-[#684D30]">
+                3D Knowledge Campus
               </div>
             </div>
           </div>
-          <div className="rounded-full border border-[#30251D] bg-[#C6F6D5] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider">
+          <div className="rounded-full border border-[#30251D] bg-[#C6F6D5] px-3 py-1 text-[10px] font-bold">
             Verified
           </div>
         </div>
 
         <div className="py-5">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#FF5A5F]">
-            Certificate of Completion
+          <p className="text-[11px] font-semibold text-[#c93b40]">
+            Verified Mastery Record
           </p>
           <h4 className="font-display mt-1 text-2xl sm:text-3xl font-bold tracking-tight">
-            Aarav Sharma
+            Ansh Singh
           </h4>
           <p className="mt-2 text-xs leading-relaxed text-black/70">
-            Successfully completed the SDE Cohort Program covering MERN Full-Stack Development,
-            Java DSA, Python GenAI, and System Design with team sprint reviews.
+            Verified mastery across Python Labs, Full-Stack MERN workshops, Reverse Classroom
+            root-cause teaching, and unseen Code Battle duels.
           </p>
         </div>
 
         <div className="flex items-end justify-between border-t border-[#E5D3B3] pt-4">
           <div>
-            <div className="font-display text-xs font-bold italic text-[#30251D]">Prof. Molt & Cohort Mentors</div>
+            <div className="font-display text-xs font-bold text-[#30251D]">Astra AI Mentor · Server Verified</div>
             <div className="text-[10px] text-black/55">CODYSSEY 3D Campus</div>
           </div>
-          <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#30251D] bg-[#FFC96D] text-xs font-black">
-            SDE
+          <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#30251D] bg-[#FFC96D] font-mono text-xs font-bold transition-transform duration-300 ease-out group-hover:scale-110 group-hover:rotate-12 motion-reduce:transition-none">
+            CORE
           </div>
         </div>
       </div>

@@ -1,165 +1,226 @@
-import { Check, ArrowUpRight, ArrowRight, MessageSquare } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  ArrowUpRight,
+  Landmark,
+  SquareTerminal,
+  Zap,
+} from 'lucide-react'
 import { motion } from 'motion/react'
-import { Classroom3DIllustration, VoxelBuddy } from './Illustrations'
 import { Reveal } from './SmoothMotion'
+import { useReducedMotion } from '../../world/config/useReducedMotion'
+import FeltBoyHeadTracker from './FeltBoyHeadTracker'
 
-export function HeroAndAtAGlance() {
-  const checklist = [
-    'Build a full-stack team project',
-    'Practise GitHub pull requests and code reviews',
-    'Work through a mock coding interview',
-    'Leave with a project demo you can explain',
-  ]
+const HERO_PROMPT =
+  'Learn coding by building, debugging, and teaching back.'
 
-  const stats = [
-    { title: 'Cohort-based', sub: 'Structured SDE path' },
-    { title: 'Live classes', sub: 'Learn with human mentors' },
-    { title: 'Team projects', sub: 'Build with your cohort' },
-    { title: 'Certificate', sub: 'For completed work' },
-  ]
+const FLIGHT_STAGES = [
+  {
+    stage: 'STAGE 01',
+    title: 'Temple Classroom',
+    description:
+      'Concepts taught step by step by Astra in the 3D campus. No lecture dumps.',
+    Icon: Landmark,
+    href: '#campus',
+    signature: false,
+  },
+  {
+    stage: 'STAGE 02',
+    title: 'Reverse Classroom',
+    description:
+      'An AI student brings you a real bug. Find the root cause and explain the fix.',
+    Icon: ArrowLeftRight,
+    href: '#try-reverse',
+    signature: true,
+  },
+  {
+    stage: 'STAGE 03',
+    title: 'Coding Labs',
+    description:
+      'Real Python, MERN & DSA in an isolated sandbox. Build it, run it, debug it.',
+    Icon: SquareTerminal,
+    href: '#tracks',
+    signature: false,
+  },
+  {
+    stage: 'STAGE 04',
+    title: 'Coding Battle',
+    description:
+      'Go head to head on unseen problems. Server-verified wins climb the Knowledge Plaza.',
+    Icon: Zap,
+    href: '#how-it-works',
+    signature: false,
+  },
+] as const
+
+function useHeroTypewriter(text: string, disabled: boolean) {
+  const [count, setCount] = useState(disabled ? text.length : 0)
+
+  useEffect(() => {
+    if (disabled) return
+    let index = 0
+    let intervalId: number | undefined
+    const startId = window.setTimeout(() => {
+      intervalId = window.setInterval(() => {
+        index += 1
+        setCount(index)
+        if (index >= text.length && intervalId !== undefined) {
+          window.clearInterval(intervalId)
+        }
+      }, 28)
+    }, 300)
+
+    return () => {
+      window.clearTimeout(startId)
+      if (intervalId !== undefined) window.clearInterval(intervalId)
+    }
+  }, [text, disabled])
+
+  const shown = disabled ? text.length : count
+  return {
+    displayed: text.slice(0, shown),
+    done: shown >= text.length,
+  }
+}
+
+export function HeroAndAtAGlance({
+  onNavigate,
+  heroRevealed = true,
+}: {
+  onOpenCampus: () => void
+  onOpenDashboard: () => void
+  onNavigate: (path: string) => void
+  heroRevealed?: boolean
+}) {
+  const reducedMotion = useReducedMotion()
+  const { displayed, done } = useHeroTypewriter(HERO_PROMPT, reducedMotion)
 
   return (
-    <section className="bg-[var(--bg-peach)] pt-6 sm:pt-10 pb-16 px-4 sm:px-6">
-      <div className="mx-auto max-w-6xl">
-        {/* 2-Column Hero */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-          {/* Left Column */}
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ type: 'spring', stiffness: 240, damping: 24 }}
-            className="lg:col-span-6"
-          >
-            {/* Top Pill Badge with Voxel Character */}
-            <div className="relative inline-flex items-center gap-2.5 rounded-full border-2 border-[#d9ae63] border-b-4 bg-[#fff0cf] py-1.5 pl-3.5 pr-2.5 text-[#684d30]">
-              <span className="text-[11px] font-black uppercase tracking-[0.14em]">
-                SDE COHORT PROGRAM
-              </span>
-              <span className="rounded-full border border-[#30251d]/25 bg-[#bbf7d0] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.12em] text-[#14532d]">
-                ENROLLMENT OPEN
-              </span>
-              <motion.div
-                animate={{ y: [0, -4, 0] }}
-                transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
-                className="pointer-events-none -mt-7 -mr-2 hidden sm:block"
+    <section className="relative bg-[var(--bg-peach)] overflow-hidden">
+      {/* Full-bleed Hero extending behind the floating Navbar so the colour pattern is continuous */}
+      <div className="relative min-h-screen overflow-hidden">
+        <FeltBoyHeadTracker />
+
+        <div className="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col justify-center px-5 sm:px-8 pt-[116px] pb-14 lg:pt-[96px] lg:pb-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-6">
+            {/* Left Column: Blurred Intro, Typewriter Headline, and Reverse Classroom USP */}
+            <div className="relative z-10 lg:col-span-6 max-w-xl">
+              <p
+                className="pointer-events-none select-none mb-4 sm:mb-5 font-display text-[clamp(18px,2.4vw,24px)] font-medium leading-[1.3] text-[#30251d]/70 blur-[2.5px]"
+                aria-hidden="true"
               >
-                <VoxelBuddy className="w-10 h-10 drop-shadow-sm" />
+                Hey there, welcome to Codyssey,
+                <br />
+                your 3D Knowledge Campus
+              </p>
+
+              <h1 className="sr-only">
+                Codyssey — Learn coding in a 3D Knowledge Campus
+              </h1>
+
+              <motion.p
+                initial={{ opacity: 0, y: 16 }}
+                animate={heroRevealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
+                transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
+                className="mb-6 min-h-[72px] sm:min-h-[84px] font-display text-[clamp(24px,3vw,36px)] font-bold leading-[1.22] tracking-[-0.025em] text-[#111]"
+              >
+                {displayed}
+                {!done && (
+                  <span
+                    className="ml-1 inline-block h-[1.05em] w-[2.5px] bg-[#111] align-middle"
+                    aria-hidden="true"
+                  />
+                )}
+              </motion.p>
+
+              {/* Core USP: Why Reverse Classroom Matters in the World of AI */}
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={heroRevealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+                transition={{ duration: 0.48, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                className="max-w-lg border-l-2 border-[#ff5a5f] py-0.5 pl-4 sm:pl-5"
+              >
+                <p className="text-xs font-semibold tracking-[0.01em] text-[#c93b40]">
+                  Why Reverse Classroom matters in the age of AI
+                </p>
+                <p className="mt-3 text-sm sm:text-[15px] leading-[1.68] text-[#111]/80">
+                  AI can write working code in seconds, making it effortless to copy answers without
+                  ever understanding them. In Codyssey’s Reverse Classroom, the roles flip—an AI
+                  student brings you a real bug, and you prove mastery only when you diagnose the root
+                  cause and explain the fix in your own words.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/reverse-classroom')}
+                  className="nb-squiggle-link group mt-6 inline-flex items-center gap-2 font-display text-[19px] font-bold tracking-tight text-[#111] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#111]"
+                >
+                  <span>Experience Reverse Classroom</span>
+                  <ArrowRight className="nb-arrow-pulse h-4 w-4 stroke-[2.5] text-[#ff5a5f]" />
+                  <svg
+                    className="nb-squiggle"
+                    viewBox="0 0 100 8"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      pathLength={1}
+                      d="M1 5 C10 1 16 7 25 4 S40 1 50 4 S66 7 75 4 S90 1 99 4"
+                    />
+                  </svg>
+                </button>
               </motion.div>
             </div>
+          </div>
+        </div>
+      </div>
 
-            {/* H1 */}
-            <h1 className="font-display mt-5 text-[2.65rem] sm:text-[3.5rem] lg:text-[4.3rem] font-bold leading-[1.04] tracking-[-0.045em] text-[#111]">
-              Learn software engineering in a 3D campus
-            </h1>
-
-            {/* Subtitle */}
-            <p className="mt-5 max-w-xl text-base sm:text-lg leading-[1.7] text-[#111]/70">
-              Join live classes, ask Prof. Molt questions by voice or chat, and build with your cohort.
-              The SDE cohort covers MERN development, Java DSA, Python GenAI and system design.
-            </p>
-
-            {/* CTA Row */}
-            <div className="mt-8 flex flex-wrap items-center gap-5">
-              <div className="relative pt-2.5">
-                <span className="absolute -top-0.5 left-4 z-10 rounded-full border-[1.5px] border-[#111] bg-[#ffe082] px-2.5 py-0.5 text-[9px] font-black uppercase tracking-[0.14em] text-[#111]">
-                  LIMITED TIME
-                </span>
-                <motion.a
-                  whileHover={{ y: -2 }}
-                  whileTap={{ y: 2 }}
-                  transition={{ type: 'spring', stiffness: 380, damping: 22 }}
-                  href="#sde-track"
-                  className="nb-btn-coral inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-black tracking-tight"
+      {/* 4-Stage Flight Path Strip below the fold */}
+      <div className="mx-auto max-w-6xl px-5 sm:px-8 pt-4 pb-20 sm:pb-24">
+        <Reveal delay={0.08}>
+          <div className="nb-card rounded-3xl bg-white p-4 sm:p-6">
+            {/* Top 4-Stage Interactive Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5 items-stretch">
+              {FLIGHT_STAGES.map(({ stage, title, description, Icon, href, signature }) => (
+                <a
+                  key={stage}
+                  href={href}
+                  className={
+                    signature
+                      ? 'group flex flex-col justify-between rounded-2xl border-[1.5px] border-[#d9444e] bg-[#fff3f2] p-5 transition-[transform,background-color,box-shadow] duration-250 ease-out hover:-translate-y-1 hover:bg-[#ffebe9] hover:shadow-[0_4px_0_#d9444e] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111] motion-reduce:transition-none'
+                      : 'group flex flex-col justify-between rounded-2xl border-[1.5px] border-transparent bg-transparent p-5 transition-[transform,background-color,border-color,box-shadow] duration-250 ease-out hover:-translate-y-1 hover:border-[#30251d]/20 hover:bg-[#fff8f0] hover:shadow-[0_4px_0_rgba(48,37,29,0.16)] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111] motion-reduce:transition-none'
+                  }
                 >
-                  Explore the SDE cohort
-                  <ArrowUpRight className="h-4 w-4 stroke-[2.75]" />
-                </motion.a>
-              </div>
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#111] bg-[#ffc96d] text-[#111] transition-transform duration-250 ease-out group-hover:scale-108 group-hover:-rotate-6 motion-reduce:transition-none">
+                        <Icon className="h-[18px] w-[18px] stroke-[2]" aria-hidden="true" />
+                      </span>
+                      <span className="whitespace-nowrap font-mono text-[11px] font-semibold tracking-[0.08em] text-[#5a4638]">
+                        {stage}
+                      </span>
+                      {signature ? (
+                        <span className="ml-auto shrink-0 rounded-full bg-[#d93a49] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white">
+                          SIGNATURE
+                        </span>
+                      ) : (
+                        <ArrowUpRight
+                          className="ml-auto h-4 w-4 shrink-0 text-[#5a4638]/0 transition-[color,transform] duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#5a4638]/75 motion-reduce:transition-none"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </div>
 
-              <a
-                href="#sde-track"
-                className="inline-flex items-center gap-1.5 pt-2.5 text-sm font-bold text-[#111] underline decoration-2 underline-offset-4 hover:text-[#ff5a5f] transition-colors"
-              >
-                See the curriculum
-                <ArrowRight className="h-4 w-4" />
-              </a>
-            </div>
-
-            {/* 2x2 Checkmark Grid */}
-            <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5">
-              {checklist.map((item) => (
-                <div key={item} className="flex items-start gap-2.5 text-sm font-medium text-[#111]/85">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#bbf7d0] border border-[#14532d]/30 text-[#14532d]">
-                    <Check className="h-3 w-3 stroke-[3]" />
-                  </span>
-                  <span>{item}</span>
-                </div>
+                    <h2 className="mt-4 font-display text-[17px] sm:text-lg font-bold tracking-tight text-[#111]">
+                      {title}
+                    </h2>
+                    <p className="mt-2 text-[13.5px] leading-[1.6] text-[#111]/72">
+                      {description}
+                    </p>
+                  </div>
+                </a>
               ))}
             </div>
-
-            {/* Meta Line */}
-            <p className="mt-5 text-xs font-semibold tracking-wide text-[#111]/60">
-              4 live classes and a team sprint each week · Beginner-friendly
-            </p>
-          </motion.div>
-
-          {/* Right Column: Tilted 3D Classroom Card + Floating Badge */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ type: 'spring', stiffness: 220, damping: 24, delay: 0.1 }}
-            className="lg:col-span-6 relative flex justify-center lg:justify-end py-4"
-          >
-            <div className="relative w-full max-w-[540px]">
-              {/* Main Tilted Classroom Card */}
-              <motion.div
-                whileHover={{ rotate: 0, y: -4 }}
-                transition={{ type: 'spring', stiffness: 280, damping: 22 }}
-                className="nb-card relative overflow-hidden rounded-[26px] bg-[#fff8f0] rotate-[1.5deg]"
-              >
-                <div className="aspect-[14/10] w-full">
-                  <Classroom3DIllustration />
-                </div>
-
-                {/* LIVE LEARNING Pill inside top-right */}
-                <div className="absolute top-4 right-4 flex items-center gap-1.5 rounded-full border-[1.5px] border-[#111] bg-[#d8f8e5] px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-[#14532d] shadow-[0_2px_0_#111]">
-                  <span className="h-2 w-2 rounded-full bg-[#16a34a] animate-pulse" />
-                  LIVE LEARNING
-                </div>
-              </motion.div>
-
-              {/* Floating Bottom-Left Card */}
-              <motion.div
-                animate={{ y: [0, -5, 0] }}
-                transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-                className="nb-card-sm absolute -bottom-5 left-4 sm:-left-6 z-20 flex items-center gap-3 rounded-2xl bg-white px-4 py-3"
-              >
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#111] bg-[#ffc96d]">
-                  <MessageSquare className="h-5 w-5 text-[#111]" />
-                </div>
-                <div>
-                  <div className="text-xs font-black text-[#111]">Real mentors, live</div>
-                  <div className="text-[11px] font-medium text-[#111]/65">Ask. Try. Get unstuck.</div>
-                </div>
-              </motion.div>
-            </div>
-          </motion.div>
-        </div>
-
-        {/* 3. Program at a Glance Bar */}
-        <Reveal delay={0.12}>
-          <div className="nb-card mt-16 grid grid-cols-2 lg:grid-cols-4 divide-y-2 lg:divide-y-0 lg:divide-x-2 divide-[#111]/10 rounded-2xl bg-white overflow-hidden">
-            {stats.map((stat) => (
-              <div
-                key={stat.title}
-                className="px-6 py-5 text-center sm:text-left transition-colors hover:bg-[#fffaf4]"
-              >
-                <div className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#111]">
-                  {stat.title}
-                </div>
-                <div className="mt-0.5 text-xs sm:text-sm font-medium text-[#111]/65">{stat.sub}</div>
-              </div>
-            ))}
           </div>
         </Reveal>
       </div>

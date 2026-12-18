@@ -24,6 +24,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { authService, type UserPublic } from '../services/authService'
+import { CodysseyLogo } from '../../../components/CodysseyLogo'
 import { dashboardService } from '../services/dashboardService'
 import { devlabsService } from '../services/devlabsService'
 import { reverseClassroomService } from '../services/reverseClassroomService'
@@ -433,7 +434,7 @@ export default function StudentDashboard() {
           </button>
           <div className="dash-brand">
             <div className="dash-brand-box" aria-hidden="true">
-              C_
+              <CodysseyLogo className="w-7 h-7" variant="light" />
             </div>
             <div>
               <p className="dash-brand-title">Codyssey</p>
