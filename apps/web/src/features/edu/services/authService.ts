@@ -72,22 +72,36 @@ export const authService = {
 
   async login(email: string, password: string): Promise<TokenResponse> {
     if (SUPABASE_URL && SUPABASE_ANON_KEY) {
-      const supa = await supabaseAuthFetch<{
-        access_token?: string
-        refresh_token?: string
-        token_type?: string
-      }>('/token?grant_type=password', { email, password })
+      try {
+        const supa = await supabaseAuthFetch<{
+          access_token?: string
+          refresh_token?: string
+          token_type?: string
+        }>('/token?grant_type=password', { email, password })
 
-      if (!supa.access_token) {
-        throw new Error('Could not establish Supabase session. Please verify your email.')
-      }
-      setStoredToken(supa.access_token)
-      setRefreshToken(supa.refresh_token ?? null)
-      const user = await apiRequest<UserPublic>('/auth/me')
-      return {
-        access_token: supa.access_token,
-        token_type: supa.token_type || 'bearer',
-        user,
+        if (supa.access_token) {
+          setStoredToken(supa.access_token)
+          setRefreshToken(supa.refresh_token ?? null)
+          const user = await apiRequest<UserPublic>('/auth/me')
+          return {
+            access_token: supa.access_token,
+            token_type: supa.token_type || 'bearer',
+            user,
+          }
+        }
+      } catch (supaErr) {
+        // Preserve seamless login for seeded/legacy Codyssey PostgreSQL accounts (e.g. demo accounts)
+        try {
+          const fallback = await apiRequest<TokenResponse>('/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ email, password }),
+          })
+          setStoredToken(fallback.access_token)
+          setRefreshToken(null)
+          return fallback
+        } catch {
+          throw supaErr
+        }
       }
     }
 
@@ -106,47 +120,62 @@ export const authService = {
     password: string
   }): Promise<TokenResponse> {
     if (SUPABASE_URL && SUPABASE_ANON_KEY) {
-      const supa = await supabaseAuthFetch<{
-        access_token?: string
-        refresh_token?: string
-        token_type?: string
-        user?: { id?: string; email?: string }
-      }>('/signup', {
-        email: payload.email,
-        password: payload.password,
-        data: {
-          username: payload.username,
-          full_name: payload.full_name,
-        },
-      })
-
-      if (supa.access_token) {
-        setStoredToken(supa.access_token)
-        setRefreshToken(supa.refresh_token ?? null)
-        const user = await apiRequest<UserPublic>('/auth/me')
-        return {
-          access_token: supa.access_token,
-          token_type: supa.token_type || 'bearer',
-          user,
-        }
-      }
-
-      // Email confirmation enabled on Supabase project
-      return {
-        access_token: '',
-        token_type: 'bearer',
-        confirmation_required: true,
-        user: {
-          id: supa.user?.id || 'pending',
-          username: payload.username,
+      try {
+        const supa = await supabaseAuthFetch<{
+          access_token?: string
+          refresh_token?: string
+          token_type?: string
+          user?: { id?: string; email?: string }
+        }>('/signup', {
           email: payload.email,
-          full_name: payload.full_name,
-          avatar_initials: payload.full_name.slice(0, 2).toUpperCase() || 'CL',
-          role: 'student',
-          level: 1,
-          xp: 0,
-          streak_days: 1,
-        },
+          password: payload.password,
+          data: {
+            username: payload.username,
+            full_name: payload.full_name,
+          },
+        })
+
+        if (supa.access_token) {
+          setStoredToken(supa.access_token)
+          setRefreshToken(supa.refresh_token ?? null)
+          const user = await apiRequest<UserPublic>('/auth/me')
+          return {
+            access_token: supa.access_token,
+            token_type: supa.token_type || 'bearer',
+            user,
+          }
+        }
+
+        // Email confirmation enabled on Supabase project
+        return {
+          access_token: '',
+          token_type: 'bearer',
+          confirmation_required: true,
+          user: {
+            id: supa.user?.id || 'pending',
+            username: payload.username,
+            email: payload.email,
+            full_name: payload.full_name,
+            avatar_initials: payload.full_name.slice(0, 2).toUpperCase() || 'CL',
+            role: 'student',
+            level: 1,
+            xp: 0,
+            streak_days: 1,
+          },
+        }
+      } catch (supaErr) {
+        // Fall back to direct Codyssey PostgreSQL signup if Supabase Free Tier email rate limit triggers
+        const msg = supaErr instanceof Error ? supaErr.message.toLowerCase() : ''
+        if (msg.includes('rate limit') || msg.includes('429') || msg.includes('email')) {
+          const fallback = await apiRequest<TokenResponse>('/auth/register', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          })
+          setStoredToken(fallback.access_token)
+          setRefreshToken(null)
+          return fallback
+        }
+        throw supaErr
       }
     }
 

@@ -20,9 +20,9 @@ export interface CampusRoute {
 
 const VALID_ZONES = new Set<LabZoneId>(['backend', 'frontend', 'database', 'fullstack', 'dsa'])
 const VALID_DISTRICTS = new Set<DistrictId>(['learn', 'practice', 'teach', 'compete'])
-const DASHBOARD_PATHS = new Set(['/dashboard', '/courses', '/analytics', '/reports', '/leaderboard'])
+const DASHBOARD_PATHS = new Set(['/dashboard', '/courses', '/analytics', '/reports', '/leaderboard', '/portfolio'])
 
-export type DashboardTab = 'all' | 'courses' | 'analytics' | 'reports' | 'leaderboard'
+export type DashboardTab = 'all' | 'courses' | 'analytics' | 'reports' | 'leaderboard' | 'portfolio'
 
 export function isLandingRoute(pathname = window.location.pathname): boolean {
   const clean = pathname.replace(/\/+$/, '') || '/'
@@ -40,6 +40,7 @@ export function parseDashboardTab(pathname = window.location.pathname): Dashboar
   if (clean === '/analytics') return 'analytics'
   if (clean === '/reports') return 'reports'
   if (clean === '/leaderboard') return 'leaderboard'
+  if (clean === '/portfolio') return 'portfolio'
   return 'all'
 }
 

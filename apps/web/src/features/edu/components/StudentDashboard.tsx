@@ -307,8 +307,7 @@ export default function StudentDashboard() {
   }
 
   function selectPortfolio() {
-    setView('portfolio')
-    setDrawerOpen(false)
+    selectTab('portfolio')
   }
 
   function goToRoute(path: string) {

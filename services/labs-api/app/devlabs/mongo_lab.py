@@ -284,16 +284,29 @@ def build_dataset() -> Dict[str, List[Dict[str, Any]]]:
 
 # --------------------------------------------------------------------------- engine
 _client: Optional[AsyncIOMotorClient] = None
+_last_unreachable_at: float = 0.0
+_UNREACHABLE_COOLDOWN_SEC: float = 30.0
 
 
 def _effective_uri() -> str:
     return (settings.LAB_MONGODB_URI or settings.MONGODB_URI).strip()
 
 
+def _mongo_lab_configured() -> bool:
+    if settings.LAB_MONGODB_URI.strip():
+        return True
+    if settings.DATABASE_MODE.strip().lower() == "mongodb":
+        return True
+    # In cloud production (e.g. Render + Supabase Postgres), do not wait 8s dialing localhost:27017
+    if settings.NODE_ENV.strip().lower() == "production":
+        return False
+    return True
+
+
 def _db():
     global _client
     if _client is None:
-        _client = AsyncIOMotorClient(_effective_uri(), serverSelectionTimeoutMS=8000)
+        _client = AsyncIOMotorClient(_effective_uri(), serverSelectionTimeoutMS=1500)
     return _client[settings.LAB_DB_NAME]
 
 
@@ -315,11 +328,24 @@ def to_json(obj: Any) -> Any:
 
 
 async def ensure_seeded(user_id: str) -> None:
+    global _last_unreachable_at
+    if not _mongo_lab_configured():
+        raise QueryError(
+            "Practice MongoDB is not configured on this deployment (set LAB_MONGODB_URI to enable the MongoDB practice lab).",
+            503,
+        )
+    if _last_unreachable_at and (time.monotonic() - _last_unreachable_at) < _UNREACHABLE_COOLDOWN_SEC:
+        raise QueryError(
+            "Practice MongoDB is currently offline (cached fast-fail). Check LAB_MONGODB_URI or local MongoDB.",
+            503,
+        )
     db = _db()
     marker = _ns(user_id, "users")
     try:
         existing = await db.list_collection_names()
+        _last_unreachable_at = 0.0
     except PyMongoError as exc:
+        _last_unreachable_at = time.monotonic()
         raise QueryError(f"Practice MongoDB is not reachable. Check MONGODB_URI / LAB_MONGODB_URI in backend/.env. ({type(exc).__name__})", 503)
     if marker not in existing:
         await reset_dataset(user_id)

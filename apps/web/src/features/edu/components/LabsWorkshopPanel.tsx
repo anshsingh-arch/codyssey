@@ -52,14 +52,14 @@ function normalizeStatus(status?: string): 'completed' | 'in_progress' | 'availa
 }
 
 export default function LabsWorkshopPanel() {
-  const initialRoute = useRef(parseCampusRoute())
+  const [initialRoute] = useState(() => parseCampusRoute())
   const restoredFromUrl = useRef(false)
 
-  const [view, setView] = useState<LabView>(initialRoute.current.labView ?? 'entrance')
+  const [view, setView] = useState<LabView>(initialRoute.labView ?? 'entrance')
   const [showDebugging, setShowDebugging] = useState(false)
   const [carouselIndex, setCarouselIndex] = useState(1) // 0: Explore Labs, 1: Continue Journey, 2: My Progress
   const [editorFullPage, setEditorFullPage] = useState(true)
-  const [activeZone, setActiveZone] = useState<LabZoneId>(initialRoute.current.labZone ?? 'backend')
+  const [activeZone, setActiveZone] = useState<LabZoneId>(initialRoute.labZone ?? 'backend')
   const [selectedNode, setSelectedNode] = useState<LabNode | null>(null)
   const [activeNode, setActiveNode] = useState<LabNode | null>(null)
 
@@ -107,19 +107,24 @@ export default function LabsWorkshopPanel() {
 
   const saveTimerRef = useRef<number | null>(null)
 
+  const fetchAllLabsSnapshot = useCallback(async () => {
+    const [dash, techs, dbData, dsaData] = await Promise.all([
+      devlabsService.getDashboard(),
+      devlabsService.listTechnologies(),
+      devlabsService.getDatabaseOverview().catch(() => null),
+      arenaService.listProblems({ page: 1, page_size: 20 }).catch(() => null),
+    ])
+    const details = await Promise.all(
+      techs.map((t) => devlabsService.getTechnology(t.id)),
+    )
+    return { dash, details, dbData, dsaData }
+  }, [])
+
   const loadAllLabsData = useCallback(async () => {
     setLoading(true)
     setLoadError(null)
     try {
-      const [dash, techs, dbData, dsaData] = await Promise.all([
-        devlabsService.getDashboard(),
-        devlabsService.listTechnologies(),
-        devlabsService.getDatabaseOverview().catch(() => null),
-        arenaService.listProblems({ page: 1, page_size: 20 }).catch(() => null),
-      ])
-      const details = await Promise.all(
-        techs.map((t) => devlabsService.getTechnology(t.id)),
-      )
+      const { dash, details, dbData, dsaData } = await fetchAllLabsSnapshot()
       setDashboard(dash)
       setTechDetails(details)
       setDbOverview(dbData)
@@ -129,11 +134,30 @@ export default function LabsWorkshopPanel() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [fetchAllLabsSnapshot])
 
   useEffect(() => {
-    void loadAllLabsData()
-  }, [loadAllLabsData])
+    let cancelled = false
+    fetchAllLabsSnapshot()
+      .then(({ dash, details, dbData, dsaData }) => {
+        if (cancelled) return
+        setDashboard(dash)
+        setTechDetails(details)
+        setDbOverview(dbData)
+        if (dsaData) setDsaProblems(dsaData.items)
+        setLoadError(null)
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        setLoadError(err instanceof Error ? err.message : 'Unable to reach Labs backend (port 4000).')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [fetchAllLabsSnapshot])
 
   useEffect(() => {
     return () => {
@@ -366,23 +390,30 @@ export default function LabsWorkshopPanel() {
   useEffect(() => {
     if (restoredFromUrl.current || loading || allNodes.length === 0) return
     restoredFromUrl.current = true
-    const r = initialRoute.current
-    if (r.labView === 'map') {
-      const zoneNodes = nodesByZone[r.labZone ?? 'backend']
-      if (zoneNodes[0]) setSelectedNode(zoneNodes[0])
-      return
+    const r = initialRoute
+    let cancelled = false
+    queueMicrotask(() => {
+      if (cancelled) return
+      if (r.labView === 'map') {
+        const zoneNodes = nodesByZone[r.labZone ?? 'backend']
+        if (zoneNodes[0]) setSelectedNode(zoneNodes[0])
+        return
+      }
+      if (r.labView === 'workspace') {
+        const match = allNodes.find((n) => {
+          if (r.labKind === 'python-lab') return n.kind === 'python-lab'
+          if (r.labKind === 'database') return n.kind === 'database' && (!r.labItemId || n.itemId === r.labItemId)
+          if (r.labKind === 'dsa') return n.kind === 'dsa' && (!r.labSlug || n.slug === r.labSlug)
+          return n.kind === r.labKind && n.techId === r.labTechId && n.itemId === r.labItemId
+        })
+        if (match) void enterLabNode(match)
+        else goToLabView('map')
+      }
+    })
+    return () => {
+      cancelled = true
     }
-    if (r.labView === 'workspace') {
-      const match = allNodes.find((n) => {
-        if (r.labKind === 'python-lab') return n.kind === 'python-lab'
-        if (r.labKind === 'database') return n.kind === 'database' && (!r.labItemId || n.itemId === r.labItemId)
-        if (r.labKind === 'dsa') return n.kind === 'dsa' && (!r.labSlug || n.slug === r.labSlug)
-        return n.kind === r.labKind && n.techId === r.labTechId && n.itemId === r.labItemId
-      })
-      if (match) void enterLabNode(match)
-      else goToLabView('map')
-    }
-  }, [loading, allNodes, nodesByZone, enterLabNode, goToLabView])
+  }, [loading, allNodes, nodesByZone, enterLabNode, goToLabView, initialRoute])
 
   // Existing workspace handlers (preserved intact)
   function handleCodeChange(nextCode: string) {

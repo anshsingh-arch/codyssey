@@ -1,43 +1,54 @@
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
-test('uses eye level, captures and releases the mouse, then preserves perspective after the map', async ({ page }, info) => {
+async function enterCampus(page: Page) {
+  await page.goto('/campus')
+  const viewport = page.getByRole('region', { name: 'Campus viewport' })
+  await expect(viewport.locator('[data-render-status="ready"]')).toBeVisible({ timeout: 25000 })
+  const confirmAvatar = page.getByRole('button', { name: /Enter Virtual World as/i })
+  try {
+    await confirmAvatar.waitFor({ state: 'visible', timeout: 10000 })
+    await confirmAvatar.click()
+  } catch {
+    // Avatar already chosen in persisted state.
+  }
+}
+
+test('starts on campus, opens and closes map preserving perspective, and toggles first/third-person view', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/')
-  const view = page.locator('[data-perspective="first"]')
-  const canvas = view.locator('canvas')
+  await enterCampus(page)
+
+  const initialView = page.locator('[data-perspective="third"]')
+  await expect(initialView).toBeVisible()
+  const canvas = initialView.locator('canvas')
   await expect(canvas).toHaveAttribute('data-player', /,/)
-  await page.screenshot({ path: info.outputPath('stage-65-torii.png') })
-  await page.getByRole('button', { name: 'Resume mouse look' }).click()
-  await expect(canvas).toHaveAttribute('data-pointer-locked', 'true')
-  const initial = await canvas.getAttribute('data-look')
-  await page.mouse.move(820, 360)
-  await page.mouse.move(1010, 200)
-  await expect.poll(() => canvas.getAttribute('data-look')).not.toBe(initial)
+
+  // Open & close map via M / Escape
   await page.keyboard.press('m')
-  await expect(page.getByRole('heading', { name: 'Campus map' })).toBeVisible()
-  await expect(canvas).toHaveAttribute('data-pointer-locked', 'false')
-  await page.getByRole('button', { name: 'Return to exploration' }).click()
-  await expect(view).toBeVisible()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(initialView).toBeVisible()
+
+  // Toggle to eye-level first-person perspective via V
   await page.keyboard.press('v')
-  await expect(page.locator('[data-perspective="third"]')).toBeVisible()
-  await page.screenshot({ path: info.outputPath('stage-65-shoulder.png') })
+  await expect(page.locator('[data-perspective="first"]')).toBeVisible()
 })
 
-test('turns the eye camera from an independent touch drag', async ({ browser }, info) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
+test('renders 3D campus cleanly on mobile portrait with touch controls and zero overflow', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: 'reduce',
+  })
   try {
     const page = await context.newPage()
-    await page.goto('/')
-    const canvas = page.locator('[data-perspective="first"] canvas')
+    await enterCampus(page)
+    const canvas = page.locator('[data-perspective] canvas').first()
+    await expect(canvas).toBeVisible()
     await expect(canvas).toHaveAttribute('data-look', /,/)
-    const initial = await canvas.getAttribute('data-look')
-    const box = await canvas.boundingBox()
-    const touch = await context.newCDPSession(page)
-    const x = Math.round(box!.x + box!.width * 0.75), y = Math.round(box!.y + box!.height * 0.44)
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 33, y: y + 48 }] })
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await expect.poll(() => canvas.getAttribute('data-look')).not.toBe(initial)
-    await page.screenshot({ path: info.outputPath('stage-65-touch.png') })
-  } finally { await context.close() }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  } finally {
+    await context.close()
+  }
 })

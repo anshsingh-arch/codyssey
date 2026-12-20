@@ -160,6 +160,24 @@ def test_supabase_es256_jwks_verification(monkeypatch):
     assert security.decode_token_claims(wrong_iss_token) is None
 
 
+def test_database_lab_overview_fast_fails_in_production_without_mongo(monkeypatch):
+    from time import perf_counter
+    from app.devlabs import mongo_lab
+
+    monkeypatch.setattr(settings, "NODE_ENV", "production")
+    monkeypatch.setattr(settings, "DATABASE_MODE", "postgres")
+    monkeypatch.setattr(settings, "LAB_MONGODB_URI", "")
+    monkeypatch.setattr(mongo_lab, "_last_unreachable_at", 0.0)
+
+    with TestClient(app) as client:
+        t0 = perf_counter()
+        resp = client.get("/api/v1/devlabs/database/overview")
+        elapsed_ms = (perf_counter() - t0) * 1000.0
+        assert resp.status_code == 200
+        assert resp.json()["db_online"] is False
+        assert elapsed_ms < 1000.0, f"Expected fast-fail < 1000ms, got {elapsed_ms:.1f}ms"
+
+
 def test_sliding_window_rate_limiter():
     limiter = SlidingWindowRateLimiter()
     assert limiter.check("ip1", limit=2, window_seconds=60.0)[0] is True

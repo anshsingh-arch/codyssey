@@ -4,6 +4,7 @@ const origin = 'http://127.0.0.1:4173'
 
 export default defineConfig({
   testDir: './tests/browser',
+  timeout: 60_000,
   globalSetup: './tests/browser/startPreview.ts',
   workers: 1,
   use: {

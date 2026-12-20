@@ -559,7 +559,7 @@ export default function DoodleCrewFooter({
   const doodleRefs = React.useRef([] as (HTMLDivElement | null)[])
 
   const [metrics, setMetrics] = React.useState(() => estimate(word))
-  const [play, setPlay] = React.useState(false)
+  const [play, setPlay] = React.useState(() => typeof IntersectionObserver === "undefined")
   const [reduced, setReduced] = React.useState(false)
   const [talking, setTalking] = React.useState(-1)
   const [hopping, setHopping] = React.useState(-1)
@@ -662,6 +662,25 @@ export default function DoodleCrewFooter({
     start: 0,
   })
 
+  const paintDoodles = React.useCallback(() => {
+    const s = sim.current
+    const k = clamp(s.w / 1100, 0.5, 1)
+    for (let i = 0; i < s.floaters.length; i++) {
+      const el = doodleRefs.current[i]
+      const f = s.floaters[i]
+      if (!el || !f) continue
+      let sc = k
+      let op = 1
+      if (f.pop > 0) {
+        const age = 1.4 - f.pop
+        sc = k * (1 + Math.min(1, age / 0.3) * 0.7)
+        op = Math.max(0, 1 - age / 0.3)
+      }
+      el.style.transform = "translate3d(" + f.x.toFixed(1) + "px," + f.y.toFixed(1) + "px,0) rotate(" + f.rot.toFixed(1) + "deg) scale(" + sc.toFixed(3) + ")"
+      el.style.opacity = String(op)
+    }
+  }, [])
+
   useIso(() => {
     const el = worldRef.current
     if (!el) return
@@ -697,27 +716,7 @@ export default function DoodleCrewFooter({
     const ro = new ResizeObserver(size)
     ro.observe(el)
     return () => ro.disconnect()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doodleList])
-
-  const paintDoodles = () => {
-    const s = sim.current
-    const k = clamp(s.w / 1100, 0.5, 1)
-    for (let i = 0; i < s.floaters.length; i++) {
-      const el = doodleRefs.current[i]
-      const f = s.floaters[i]
-      if (!el || !f) continue
-      let sc = k
-      let op = 1
-      if (f.pop > 0) {
-        const age = 1.4 - f.pop
-        sc = k * (1 + Math.min(1, age / 0.3) * 0.7)
-        op = Math.max(0, 1 - age / 0.3)
-      }
-      el.style.transform = "translate3d(" + f.x.toFixed(1) + "px," + f.y.toFixed(1) + "px,0) rotate(" + f.rot.toFixed(1) + "deg) scale(" + sc.toFixed(3) + ")"
-      el.style.opacity = String(op)
-    }
-  }
+  }, [doodleList, paintDoodles])
 
   React.useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return
@@ -734,7 +733,6 @@ export default function DoodleCrewFooter({
     const s = sim.current
     if (typeof IntersectionObserver === "undefined") {
       s.visible = true
-      setPlay(true)
       return
     }
     const io = new IntersectionObserver(
@@ -848,8 +846,7 @@ export default function DoodleCrewFooter({
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [placed, play, reduced, interactive, uid, tl.doodles])
+  }, [placed, play, reduced, interactive, uid, tl.doodles, paintDoodles])
 
   React.useEffect(() => () => window.clearTimeout(talkTimer.current), [])
 

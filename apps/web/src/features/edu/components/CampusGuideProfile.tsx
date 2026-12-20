@@ -21,15 +21,20 @@ export default function CampusGuideProfile() {
   const [submitting, setSubmitting] = useState(false)
   const [authError, setAuthError] = useState<string | null>(null)
 
+  const fetchProfileSnapshot = useCallback(async () => {
+    const [me, dash, perf] = await Promise.all([
+      authService.me(),
+      dashboardService.getDashboard().catch(() => null),
+      reverseClassroomService.getPerformance().catch(() => null),
+    ])
+    return { me, dash, perf }
+  }, [])
+
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const [me, dash, perf] = await Promise.all([
-        authService.me(),
-        dashboardService.getDashboard().catch(() => null),
-        reverseClassroomService.getPerformance().catch(() => null),
-      ])
+      const { me, dash, perf } = await fetchProfileSnapshot()
       setUser(me)
       setOverview(dash)
       setTeaching(perf)
@@ -38,11 +43,29 @@ export default function CampusGuideProfile() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [fetchProfileSnapshot])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    let cancelled = false
+    fetchProfileSnapshot()
+      .then(({ me, dash, perf }) => {
+        if (cancelled) return
+        setUser(me)
+        setOverview(dash)
+        setTeaching(perf)
+        setError(null)
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        setError(err instanceof Error ? err.message : 'Educational backend unavailable (start lab/backend on port 4000).')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [fetchProfileSnapshot])
 
   async function handleAuthSubmit(e: FormEvent) {
     e.preventDefault()
