@@ -1,15 +1,46 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+import asyncio
+from contextlib import asynccontextmanager
+import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
-from typing import List, Literal, Optional
-from fastapi import FastAPI
+from typing import Any, Dict, List, Literal, Optional
+from fastapi import FastAPI, Header, HTTPException, Path as PathParam
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-app = FastAPI(title="Codyssey Isolated Execution Sandbox", version="1.0.0")
+from limits import describe_limits
+from projects import execute_job
+from queue_worker import AsyncExecutionQueue
+
+SANDBOX_TOKEN = os.environ.get("SANDBOX_TOKEN", "")
+ISOLATION = os.environ.get("SANDBOX_ISOLATION", "process").lower()  # "process" | "docker"
+RUNNER_IMAGE = os.environ.get("SANDBOX_RUNNER_IMAGE", "codyssey/lab-runner:latest")
+RUNNER_NETWORK = os.environ.get("SANDBOX_RUNNER_NETWORK", "codyssey-labs")
+MAX_CONCURRENT = int(os.environ.get("SANDBOX_MAX_CONCURRENT", "4"))
+MAX_QUEUE = int(os.environ.get("SANDBOX_MAX_QUEUE", "64"))
+_slots = asyncio.Semaphore(MAX_CONCURRENT)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await execution_queue.start()
+    try:
+        yield
+    finally:
+        await execution_queue.stop()
+
+
+app = FastAPI(
+    title="Codyssey Isolated Execution Sandbox",
+    version="1.1.0",
+    lifespan=lifespan,
+)
 
 
 class TestCaseInput(BaseModel):
@@ -77,6 +108,10 @@ def _run_subprocess(cmd: List[str], stdin_data: str, cwd: str, timeout_sec: floa
 def health():
     return {
         "status": "ok",
+        "isolation": ISOLATION,
+        "queue_backend": execution_queue.active_backend,
+        "queued_jobs": execution_queue.queued_count,
+        "active_workers": execution_queue.active_workers,
         "runtimes": {
             "python": sys.executable,
             "javascript": shutil.which("node"),
@@ -86,8 +121,7 @@ def health():
     }
 
 
-@app.post("/execute", response_model=ExecuteResponse)
-def execute(req: ExecuteRequest):
+def _execute_sync(req: ExecuteRequest) -> ExecuteResponse:
     timeout_sec = max(0.5, min(req.time_limit_ms / 1000.0, 10.0))
 
     with tempfile.TemporaryDirectory(prefix="codyssey_sandbox_") as workdir:
@@ -236,24 +270,66 @@ def execute(req: ExecuteRequest):
         )
 
 
+execution_queue = AsyncExecutionQueue(
+    executor=lambda req: _execute_sync(req).model_dump(),
+    max_workers=MAX_CONCURRENT,
+    max_queue=MAX_QUEUE,
+)
+
+
+@app.post("/execute", response_model=ExecuteResponse)
+async def execute(req: ExecuteRequest):
+    async with _slots:
+        return await run_in_threadpool(_execute_sync, req)
+
+
+@app.post("/jobs/execute", status_code=202)
+async def enqueue_execute(req: ExecuteRequest):
+    try:
+        rec = await execution_queue.submit(req)
+    except asyncio.QueueFull:
+        raise HTTPException(
+            status_code=429,
+            detail="Execution queue is full. Please retry in a few seconds.",
+        ) from None
+    return {
+        "job_id": rec.job_id,
+        "status": rec.status,
+        "queue_depth": execution_queue.queued_count,
+        "queue_backend": execution_queue.active_backend,
+    }
+
+
+@app.get("/jobs/{job_id}")
+async def get_job_status(
+    job_id: str = PathParam(..., pattern=r"^job_[a-f0-9]{14}$"),
+):
+    rec = execution_queue.get(job_id)
+    if rec is None:
+        raise HTTPException(status_code=404, detail="Execution job not found")
+    return rec.to_public()
+
+
+@app.get("/jobs/{job_id}/stream")
+async def stream_job_verdict(
+    job_id: str = PathParam(..., pattern=r"^job_[a-f0-9]{14}$"),
+):
+    if execution_queue.get(job_id) is None:
+        raise HTTPException(status_code=404, detail="Execution job not found")
+    return StreamingResponse(
+        execution_queue.stream_events(job_id),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
 # ============================================================================================
 # Multi-file project execution (Labs): /run-project
 # ============================================================================================
-import asyncio  # noqa: E402
-import json  # noqa: E402
-from typing import Any, Dict  # noqa: E402
-
-from fastapi import Header, HTTPException  # noqa: E402
-from fastapi.concurrency import run_in_threadpool  # noqa: E402
-
-from limits import describe_limits  # noqa: E402
-from projects import execute_job  # noqa: E402
-
-SANDBOX_TOKEN = os.environ.get("SANDBOX_TOKEN", "")
-ISOLATION = os.environ.get("SANDBOX_ISOLATION", "process").lower()  # "process" | "docker"
-RUNNER_IMAGE = os.environ.get("SANDBOX_RUNNER_IMAGE", "codyssey/lab-runner:latest")
-RUNNER_NETWORK = os.environ.get("SANDBOX_RUNNER_NETWORK", "codyssey-labs")
-_slots = asyncio.Semaphore(int(os.environ.get("SANDBOX_MAX_CONCURRENT", "4")))
 
 
 class ProjectJob(BaseModel):

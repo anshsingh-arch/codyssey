@@ -3,6 +3,7 @@ import re
 from typing import Any, Dict, List, Optional
 import uuid
 from app.core.exceptions import NotFoundException
+from app.services.xp_service import award_user_xp
 from app.schemas.project import (
     ProjectDetail,
     ProjectEvaluationResponse,
@@ -185,28 +186,17 @@ async def evaluate_and_submit_project(
     }
 
     if passed and not already_completed:
-        xp_awarded = doc.get("xp_reward", 150)
-        new_xp = progress.get("xp", 0) + xp_awarded
-        new_level = max(1, (new_xp // 250) + 1)
-        update_set["xp"] = new_xp
-        update_set["level"] = new_level
-
-        await db["user_progress"].update_one(
-            {"user_id": user_id},
-            {
-                "$addToSet": {"completed_project_ids": doc["id"]},
-                "$set": update_set,
+        xp_res = await award_user_xp(
+            db,
+            user,
+            doc.get("xp_reward", 150),
+            add_completed_project=doc["id"],
+            extra_progress_set={
+                "project_scores": project_scores,
+                "project_drafts": project_drafts,
             },
-            upsert=True,
         )
-        await db["users"].update_one(
-            {"id": user_id}, {"$set": {"xp": new_xp, "level": new_level}}
-        )
-        await db["leaderboard_entries"].update_one(
-            {"user_id": user_id},
-            {"$set": {"xp": new_xp, "level": new_level}},
-            upsert=True,
-        )
+        xp_awarded = xp_res["xp_awarded"]
     else:
         await db["user_progress"].update_one(
             {"user_id": user_id}, {"$set": update_set}, upsert=True

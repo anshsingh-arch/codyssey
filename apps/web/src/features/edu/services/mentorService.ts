@@ -1,7 +1,9 @@
 import { API_BASE, apiRequest, getAuthHeaders } from '../apiClient'
+import { streamSsePost } from '../sseClient'
 import type {
   LearningRoadmap,
   MentorChatHistoryResponse,
+  MentorChatMessage,
   MentorChatResponse,
   MentorOverviewResponse,
   WeeklyProgressReport,
@@ -31,6 +33,29 @@ export const mentorService = {
       method: 'POST',
       body: JSON.stringify({ message }),
     })
+  },
+  streamChatMessage(
+    message: string,
+    callbacks: {
+      onStart?: (userMessage: MentorChatMessage) => void
+      onToken?: (delta: string) => void
+      signal?: AbortSignal
+    } = {},
+  ): Promise<MentorChatResponse> {
+    return streamSsePost<MentorChatResponse>(
+      '/mentor/chat/stream',
+      { message },
+      {
+        signal: callbacks.signal,
+        onEvent: (event, data) => {
+          if (event === 'start' && data.user_message) {
+            callbacks.onStart?.(data.user_message as MentorChatMessage)
+          } else if (event === 'token' && typeof data.delta === 'string') {
+            callbacks.onToken?.(data.delta)
+          }
+        },
+      },
+    )
   },
   clearChatHistory(): Promise<{ status: string }> {
     return apiRequest<{ status: string }>('/mentor/chat', {

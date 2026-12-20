@@ -89,18 +89,20 @@ async def _all_progress(db: Any, user_id: str) -> Dict[str, Dict[str, Any]]:
     return {d["key"]: d for d in docs}
 
 
+from app.services.xp_service import award_user_xp
+
+
 async def award_xp(db: Any, user: Dict[str, Any], amount: int, reason: str) -> int:
     if amount <= 0:
         return 0
-    uid = user["id"]
-    fresh = await db["users"].find_one({"id": uid}) or user
-    new_xp = fresh.get("xp", 0) + amount
-    new_level = max(1, new_xp // LEVEL_XP + 1)
-    await db["users"].update_one({"id": uid}, {"$set": {"xp": new_xp, "level": new_level}})
-    await db["user_progress"].update_one({"user_id": uid}, {"$set": {"xp": new_xp, "level": new_level, "updated_at": _now()}}, upsert=True)
-    await db["leaderboard_entries"].update_one({"user_id": uid}, {"$set": {"xp": new_xp, "level": new_level}})
-    await db["devlab_xp_events"].insert_one({"user_id": uid, "amount": amount, "reason": reason, "at": _now()})
-    return amount
+    res = await award_user_xp(
+        db,
+        user,
+        amount,
+        level_step=LEVEL_XP,
+        xp_event_reason=reason,
+    )
+    return int(res["xp_awarded"])
 
 
 ACHIEVEMENTS = [

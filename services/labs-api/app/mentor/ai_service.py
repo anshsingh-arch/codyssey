@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 import uuid
 
+from app.core.sse import format_sse, iter_smooth_chunks
 from app.debugging import groq_client
 from app.mentor.schemas import (
     MentorChatMessage,
@@ -236,3 +237,108 @@ async def generate_mentor_chat_reply(
     )
 
     return user_msg, mentor_msg, ai_powered
+
+
+async def stream_mentor_chat_reply(
+    db: Any,
+    user_id: str,
+    user_text: str,
+    snapshot: StudentActivitySnapshot,
+    career_goal: str,
+    strengths: List[StrengthWeaknessItem],
+    weaknesses: List[StrengthWeaknessItem],
+    recommendations: List[MentorRecommendation],
+) -> AsyncIterator[str]:
+    """Stream Astra AI Mentor reply tokens over SSE, then persist conversation turn."""
+    now_iso = datetime.now(timezone.utc).isoformat()
+    user_msg = MentorChatMessage(
+        id=f"msg_{uuid.uuid4().hex[:10]}",
+        role="user",
+        content=user_text.strip(),
+        created_at=now_iso,
+    )
+    yield format_sse("start", {"user_message": user_msg.model_dump()})
+
+    history = await get_chat_history(db, user_id)
+    recent_turns = history[-10:]
+
+    ai_powered = False
+    collected: List[str] = []
+
+    if groq_client.is_configured():
+        system_prompt = (
+            "You are the Codyss(e)y AI Mentor — a personal academic and career development companion. "
+            "Rules:\n"
+            "1. Ground every observation in the student's ACTUAL data below. Never fabricate progress, scores, or submissions.\n"
+            "2. Do NOT act like a generic chatbot or dump long textbook lessons. Be concise, diagnostic, strategic, and actionable.\n"
+            "3. Reference specific Codyssey Knowledge Campus activities (Temple Classroom, Coding Labs, Reverse Classroom, Coding Battle Arena, projects) when advising next steps.\n"
+            "4. Remember the current conversation context.\n\n"
+            f"Career Goal: {career_goal}\n"
+            f"Student Data: {_snapshot_brief(snapshot)}\n"
+            f"Strengths: {[s.title + ' (' + s.evidence + ')' for s in strengths]}\n"
+            f"Weaknesses: {[w.title + ' (' + w.evidence + ')' for w in weaknesses]}\n"
+            f"Top Recommendations: {[r.title + ' -> ' + r.route + ' (' + r.why_recommended + ')' for r in recommendations]}"
+        )
+        messages: List[Dict[str, str]] = [{"role": "system", "content": system_prompt}]
+        for turn in recent_turns:
+            messages.append(
+                {
+                    "role": "assistant" if turn.role == "mentor" else "user",
+                    "content": turn.content,
+                }
+            )
+        messages.append({"role": "user", "content": user_text.strip()})
+
+        async for delta in groq_client.stream_chat_completion(
+            messages, temperature=0.45, max_tokens=700
+        ):
+            collected.append(delta)
+            yield format_sse("token", {"delta": delta})
+
+        if "".join(collected).strip():
+            ai_powered = True
+
+    reply_text = "".join(collected).strip()
+    if not reply_text:
+        weak_str = weaknesses[0].title if weaknesses else "core problem-solving"
+        next_rec = recommendations[0] if recommendations else None
+        reply_text = (
+            f"Based on your recorded activity (Level {snapshot.level}, {snapshot.problems_solved} solved challenges at "
+            f"{snapshot.accuracy_percent}% accuracy, {snapshot.completed_labs}/{snapshot.total_labs} labs), "
+            f"your highest-leverage focus right now is **{weak_str}**."
+        )
+        if next_rec:
+            reply_text += f"\n\nRecommended next step: **{next_rec.title}** — {next_rec.why_recommended}"
+
+        async for chunk in iter_smooth_chunks(reply_text, words_per_chunk=3, delay_s=0.012):
+            yield format_sse("token", {"delta": chunk})
+
+    mentor_msg = MentorChatMessage(
+        id=f"msg_{uuid.uuid4().hex[:10]}",
+        role="mentor",
+        content=reply_text,
+        created_at=datetime.now(timezone.utc).isoformat(),
+        suggested_routes=recommendations[:2],
+    )
+
+    updated_history = [m.model_dump() for m in (history + [user_msg, mentor_msg])[-40:]]
+    await db["mentor_conversations"].update_one(
+        {"user_id": user_id},
+        {
+            "$set": {
+                "user_id": user_id,
+                "messages": updated_history,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }
+        },
+        upsert=True,
+    )
+
+    yield format_sse(
+        "done",
+        {
+            "user_message": user_msg.model_dump(),
+            "mentor_message": mentor_msg.model_dump(),
+            "ai_powered": ai_powered,
+        },
+    )

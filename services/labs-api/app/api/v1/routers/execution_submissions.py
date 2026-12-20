@@ -1,6 +1,8 @@
-from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, Path as PathParam, Query
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 from typing import Any, Dict, List, Literal, Optional
+from app.core.sse import SSE_HEADERS
 from app.db.database import get_db
 from app.schemas.submission import (
     RunCodeRequest,
@@ -18,8 +20,8 @@ submissions_router = APIRouter(prefix="/submissions", tags=["Submissions"])
 
 class PlaygroundRunRequest(BaseModel):
     language: Literal["python", "javascript", "java", "cpp"]
-    code: str
-    stdin: str = ""
+    code: str = Field(..., max_length=65536)
+    stdin: str = Field(default="", max_length=16384)
 
 
 @execution_router.post("/playground", response_model=RunCodeResponse)
@@ -39,6 +41,43 @@ async def execute_playground(payload: PlaygroundRunRequest):
         time_limit_ms=4000,
     )
     return RunCodeResponse(**resp)
+
+
+@execution_router.post("/jobs", status_code=202)
+async def enqueue_playground_job(payload: PlaygroundRunRequest):
+    """Non-blocking queued execution returning a job_id for SSE streaming."""
+    return await sandbox_client.enqueue_execute(
+        language=payload.language,
+        code=payload.code,
+        test_cases=[
+            {
+                "id": "playground",
+                "input": payload.stdin,
+                "expected_output": "",
+                "is_sample": True,
+                "is_custom": True,
+            }
+        ],
+        time_limit_ms=4000,
+    )
+
+
+@execution_router.get("/jobs/{job_id}")
+async def get_execution_job(
+    job_id: str = PathParam(..., pattern=r"^job_[a-f0-9]{14}$"),
+):
+    return await sandbox_client.get_job(job_id)
+
+
+@execution_router.get("/jobs/{job_id}/stream")
+async def stream_execution_job(
+    job_id: str = PathParam(..., pattern=r"^job_[a-f0-9]{14}$"),
+):
+    return StreamingResponse(
+        sandbox_client.stream_job(job_id),
+        media_type="text/event-stream",
+        headers=SSE_HEADERS,
+    )
 
 
 @execution_router.post("/run", response_model=RunCodeResponse)

@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import base64
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 import uuid
 
 from fastapi import HTTPException
 
 from app.core.exceptions import AppException, NotFoundException
+from app.core.sse import JsonStringFieldStreamer, format_sse, iter_smooth_chunks
 from app.debugging import groq_client
 from app.reverse_classroom import evaluator, prompts, rag_service, sarvam_service
 from app.reverse_classroom.catalog import AI_STUDENT_PROFILE, get_catalog_payload
@@ -411,6 +412,216 @@ async def submit_teacher_message(
             for c in rag_chunks
         ],
     }
+
+
+async def prepare_teacher_message_stream(
+    db: Any,
+    student_id: str,
+    session_id: str,
+    content: str,
+    *,
+    language: Optional[str] = None,
+) -> Tuple[Dict[str, Any], str, str]:
+    """Validate session & input before opening an SSE stream."""
+    _require_groq_configured()
+    session = await get_session(db, student_id, session_id)
+    if session.get("status") != "active":
+        raise AppException(400, "This classroom session has already ended.", "SESSION_ENDED")
+    teacher_text = content.strip()
+    if not teacher_text:
+        raise AppException(400, "Explanation cannot be empty.", "EMPTY_EXPLANATION")
+    active_lang = language or session.get("language") or "en"
+    return session, teacher_text, active_lang
+
+
+async def stream_teacher_message(
+    db: Any,
+    student_id: str,
+    session: Dict[str, Any],
+    teacher_text: str,
+    active_lang: str,
+    *,
+    detected_language: Optional[str] = None,
+    input_mode: str = "text",
+    is_voice: bool = False,
+) -> AsyncIterator[str]:
+    """Stream Sora's Reverse Classroom reply over SSE while persisting full session state."""
+    session_id = session["id"]
+    eff_detected = detected_language or session.get("detected_language") or (
+        "hi-IN" if active_lang == "hi" else "en-IN"
+    )
+    if active_lang == "en":
+        response_bcp47 = "en-IN"
+    elif active_lang == "hi":
+        response_bcp47 = "hi-IN"
+    else:
+        response_bcp47 = sarvam_service.to_bcp47(
+            sarvam_service.normalize_language_short(eff_detected)
+        )
+
+    now = _utc_now()
+    history = list(session.get("conversation_history") or [])
+    teacher_explanations = list(session.get("teacher_explanations") or [])
+    state = dict(session.get("session_state") or {})
+    questions_asked = list(session.get("questions_asked") or [])
+
+    turn_number = len(teacher_explanations) + 1
+    teacher_msg = {
+        "id": f"msg_{uuid.uuid4().hex[:10]}",
+        "role": "teacher",
+        "content": teacher_text,
+        "language_code": eff_detected,
+        "input_mode": input_mode,
+        "timestamp": now,
+    }
+    history.append(teacher_msg)
+    teacher_explanations.append(
+        {"turn": turn_number, "content": teacher_text, "timestamp": now}
+    )
+
+    yield format_sse(
+        "status",
+        {"stage": "retrieving_context", "teacher_message": teacher_msg},
+    )
+
+    rag_chunks = await rag_service.retrieve_context(
+        db,
+        subject=session["subject"],
+        topic=session["topic"],
+        query_text=f"{state.get('current_subtopic', '')} {teacher_text}",
+        top_k=4,
+    )
+    rag_context = rag_service.format_rag_context(rag_chunks)
+    ai_messages = prompts.build_turn_messages(
+        student_name=AI_STUDENT_PROFILE["name"],
+        subject=session["subject"],
+        topic=session["topic"],
+        title=session["title"],
+        difficulty=session["difficulty"],
+        rag_context=rag_context,
+        session_state=state,
+        conversation_history=history[:-1],
+        latest_teacher_message=teacher_text,
+        language=active_lang,
+        detected_language=eff_detected,
+        is_voice=is_voice,
+    )
+
+    yield format_sse("status", {"stage": "thinking"})
+
+    raw_chunks: List[str] = []
+    extractor = JsonStringFieldStreamer("student_reply")
+    async for raw_delta in groq_client.stream_chat_completion(
+        ai_messages, temperature=0.65, max_tokens=750, json_mode=True
+    ):
+        raw_chunks.append(raw_delta)
+        reply_piece = extractor.feed(raw_delta)
+        if reply_piece:
+            yield format_sse("token", {"delta": reply_piece})
+
+    ai_res: Optional[Dict[str, Any]] = None
+    if raw_chunks:
+        ai_res = groq_client._extract_json_object("".join(raw_chunks))
+    if not ai_res or not str(ai_res.get("student_reply") or "").strip():
+        ai_res = await groq_client.chat_json(ai_messages, temperature=0.65, max_tokens=750)
+
+    if not ai_res or not str(ai_res.get("student_reply") or "").strip():
+        yield format_sse("error", {"detail": "Failed to get response from Groq AI student."})
+        return
+
+    student_reply = str(ai_res["student_reply"]).strip()
+    if not extractor.emitted_any:
+        async for piece in iter_smooth_chunks(student_reply, words_per_chunk=3, delay_s=0.012):
+            yield format_sse("token", {"delta": piece})
+
+    mood = str(ai_res.get("mood") or "curious")
+    q_type = str(ai_res.get("question_type") or "how_it_works")
+    subtopic = str(ai_res.get("current_subtopic") or state.get("current_subtopic") or session["topic"])
+
+    student_msg = {
+        "id": f"msg_{uuid.uuid4().hex[:10]}",
+        "role": "student",
+        "content": student_reply,
+        "mood": mood,
+        "question_type": q_type,
+        "language_code": response_bcp47,
+        "input_mode": input_mode,
+        "timestamp": _utc_now(),
+    }
+    history.append(student_msg)
+    questions_asked.append(student_reply)
+
+    concepts_discussed = _merge_unique(
+        state.get("concepts_discussed") or [],
+        ai_res.get("concepts_discussed") or [],
+    )
+    open_doubts = [
+        d.strip()
+        for d in (ai_res.get("open_doubts") or [])
+        if isinstance(d, str) and d.strip()
+    ][:5]
+    misconceptions = list(state.get("misconceptions_identified") or [])
+    mc = ai_res.get("misconception_identified")
+    if isinstance(mc, str) and mc.strip() and mc.strip().lower() != "null":
+        misconceptions = _merge_unique(misconceptions, [mc.strip()], limit=20)
+    suggest_conclude = bool(ai_res.get("suggest_conclude", False)) or (turn_number >= SOFT_TURN_LIMIT)
+
+    state.update(
+        {
+            "current_subtopic": subtopic,
+            "turns_completed": turn_number,
+            "questions_asked": questions_asked[-25:],
+            "concepts_discussed": concepts_discussed,
+            "open_doubts": open_doubts,
+            "misconceptions_identified": misconceptions,
+            "suggest_conclude": suggest_conclude,
+            "max_turns_reached": turn_number >= SOFT_TURN_LIMIT,
+        }
+    )
+
+    existing_sources = {s["id"]: s for s in (session.get("rag_sources") or [])}
+    for ch in rag_chunks:
+        existing_sources[ch["id"]] = {
+            "id": ch["id"],
+            "title": ch["title"],
+            "source": ch.get("source", "Codyssey KB"),
+            "topic": ch.get("topic", session["topic"]),
+        }
+
+    created_at = session.get("created_at") or now
+    if isinstance(created_at, datetime) and created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+    duration_seconds = max(0, int((now - created_at).total_seconds()))
+
+    updates = {
+        "language": active_lang,
+        "detected_language": eff_detected,
+        "conversation_history": history,
+        "questions_asked": questions_asked,
+        "teacher_explanations": teacher_explanations,
+        "session_state": state,
+        "rag_sources": list(existing_sources.values()),
+        "updated_at": now,
+        "duration_seconds": duration_seconds,
+    }
+    await db["reverse_classroom_sessions"].update_one(
+        {"id": session_id, "student_id": student_id},
+        {"$set": updates},
+    )
+
+    updated = _strip_mongo_id({**session, **updates})
+    yield format_sse(
+        "done",
+        {
+            "session": updated,
+            "teacher_message": teacher_msg,
+            "student_message": student_msg,
+            "rag_sources_used": [
+                {"id": c["id"], "title": c["title"], "source": c.get("source", "")}
+                for c in rag_chunks
+            ],
+        },
+    )
 
 
 async def submit_voice_turn(

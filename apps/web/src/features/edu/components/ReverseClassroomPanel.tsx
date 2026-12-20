@@ -70,6 +70,8 @@ export default function ReverseClassroomPanel() {
   // Session runtime state
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
+  const [streamingReply, setStreamingReply] = useState('')
+  const [streamStage, setStreamStage] = useState<string | null>(null)
   const [ending, setEnding] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
@@ -88,6 +90,7 @@ export default function ReverseClassroomPanel() {
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null)
   const activeObjectUrlRef = useRef<string | null>(null)
   const recordingLockRef = useRef(false)
+  const streamAbortRef = useRef<AbortController | null>(null)
   const bottomRef = useRef<HTMLDivElement | null>(null)
 
   const stopSpeaking = useCallback(() => {
@@ -121,6 +124,7 @@ export default function ReverseClassroomPanel() {
 
   useEffect(() => {
     return () => {
+      streamAbortRef.current?.abort()
       cleanupMic()
       stopSpeaking()
     }
@@ -209,7 +213,10 @@ export default function ReverseClassroomPanel() {
   }, [topic])
 
   useEffect(() => {
-    void loadHub()
+    const id = window.setTimeout(() => {
+      void loadHub()
+    }, 0)
+    return () => window.clearTimeout(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -284,15 +291,42 @@ export default function ReverseClassroomPanel() {
   async function handleSendText(e?: FormEvent) {
     e?.preventDefault()
     if (!activeSession || !input.trim() || sending) return
+    const text = input.trim()
     setSending(true)
     setSendError(null)
+    setStreamingReply('')
+    setStreamStage('thinking')
+    setInput('')
+    const controller = new AbortController()
+    streamAbortRef.current?.abort()
+    streamAbortRef.current = controller
     try {
-      const res = await reverseClassroomService.sendMessage(activeSession.id, input.trim(), language)
+      const res = await reverseClassroomService.streamMessage(
+        activeSession.id,
+        text,
+        language,
+        {
+          signal: controller.signal,
+          onStatus: (stage) => setStreamStage(stage),
+          onToken: (delta) => setStreamingReply((prev) => `${prev}${delta}`),
+        },
+      )
       setActiveSession(res.session)
-      setInput('')
-    } catch (err) {
-      setSendError(err instanceof Error ? err.message : 'Failed to send explanation.')
+    } catch {
+      if (controller.signal.aborted) return
+      try {
+        const res = await reverseClassroomService.sendMessage(activeSession.id, text, language)
+        setActiveSession(res.session)
+      } catch (err) {
+        setInput(text)
+        setSendError(err instanceof Error ? err.message : 'Failed to send explanation.')
+      }
     } finally {
+      if (streamAbortRef.current === controller) {
+        streamAbortRef.current = null
+      }
+      setStreamingReply('')
+      setStreamStage(null)
       setSending(false)
     }
   }
@@ -609,6 +643,19 @@ export default function ReverseClassroomPanel() {
               <p>{msg.content}</p>
             </div>
           ))}
+          {sending && (streamingReply || streamStage) && (
+            <div className="edu-msg edu-msg-student">
+              <div className="edu-row-between">
+                <strong>{activeSession.ai_student.name} (AI Student)</strong>
+              </div>
+              <p>
+                {streamingReply ||
+                  (streamStage === 'retrieving_context'
+                    ? 'Reviewing topic notes…'
+                    : 'Thinking through your explanation…')}
+              </p>
+            </div>
+          )}
           <div ref={bottomRef} />
         </div>
 

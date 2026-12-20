@@ -1,4 +1,4 @@
-﻿from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings
 from typing import List
 
 
@@ -7,10 +7,15 @@ class Settings(BaseSettings):
     APP_VERSION: str = "1.0.0"
     API_V1_PREFIX: str = "/api/v1"
 
-    # MongoDB
+    # Database: "sqlite" (persistent local file), "postgres" (PostgreSQL JSONB via asyncpg),
+    # "mongodb" (Motor/MongoDB), or "memory"
+    DATABASE_MODE: str = "sqlite"
+    SQLITE_DB_PATH: str = "data/codyssey_labs.sqlite3"
+    POSTGRES_DSN: str = ""
+    STRICT_DATABASE_MODE: bool = False
     MONGODB_URI: str = "mongodb://localhost:27017"
-    MONGODB_DB_NAME: str = "vidyaQuest"
-    USE_IN_MEMORY_DB: bool = True
+    MONGODB_DB_NAME: str = "codyssey_labs"
+    USE_IN_MEMORY_DB: bool = False
 
     # Server & Environment
     NODE_ENV: str = "development"
@@ -25,7 +30,7 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
 
     # Isolated Sandbox Service
-    SANDBOX_URL: str = "http://localhost:8001"
+    SANDBOX_URL: str = "http://127.0.0.1:8001"
     SANDBOX_TIMEOUT_SECONDS: float = 10.0
     # Hosted execution (OnlineCompiler.io). Server-side only - never exposed to the frontend.
     ONLINECOMPILER_API_KEY: str = ""

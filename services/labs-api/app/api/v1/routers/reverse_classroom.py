@@ -5,6 +5,7 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.responses import StreamingResponse
 
+from app.core.sse import SSE_HEADERS
 from app.db.database import get_db
 from app.reverse_classroom import sarvam_service, service
 from app.schemas.reverse_classroom import (
@@ -93,6 +94,32 @@ async def send_teacher_explanation(
         language=payload.language,
         input_mode="text",
         is_voice=False,
+    )
+
+
+@router.post("/sessions/{session_id}/message/stream")
+async def stream_teacher_explanation(
+    session_id: str,
+    payload: TeacherMessageRequest,
+    db: Any = Depends(get_db),
+    user: Dict[str, Any] = Depends(get_current_user_optional),
+):
+    """Stream Sora's Reverse Classroom response over Server-Sent Events (SSE)."""
+    session, teacher_text, active_lang = await service.prepare_teacher_message_stream(
+        db, user["id"], session_id, payload.content, language=payload.language
+    )
+    return StreamingResponse(
+        service.stream_teacher_message(
+            db,
+            user["id"],
+            session,
+            teacher_text,
+            active_lang,
+            input_mode="text",
+            is_voice=False,
+        ),
+        media_type="text/event-stream",
+        headers=SSE_HEADERS,
     )
 
 

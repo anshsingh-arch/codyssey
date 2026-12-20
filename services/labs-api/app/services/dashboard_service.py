@@ -1,6 +1,9 @@
+import asyncio
 from typing import Any, Dict, List
+from app.core.cache import ttl_cache
 from app.schemas.dashboard import (
     ContinueLearningItem,
+    DashboardBootstrapResponse,
     DashboardResponse,
     LabCategorySummary,
     LearningPathSummary,
@@ -8,18 +11,87 @@ from app.schemas.dashboard import (
     RecommendedChallengeItem,
     StudentStats,
 )
+from app.schemas.leaderboard import AchievementItem, LeaderboardEntry
+from app.services.auth_service import _to_user_public
+
+
+async def get_user_achievements(db: Any, user_id: str) -> List[AchievementItem]:
+    all_ach, unlocked_docs = await asyncio.gather(
+        ttl_cache.get_or_load(
+            "catalog:achievements",
+            lambda: db["achievements"].find({}).to_list(length=50),
+            ttl_seconds=30.0,
+        ),
+        db["user_achievements"].find({"user_id": user_id}).to_list(length=50),
+    )
+    unlocked_ids = {u.get("achievement_id") for u in unlocked_docs if u.get("achievement_id")}
+    items: List[AchievementItem] = []
+    for a in all_ach:
+        aid = str(a.get("id") or a.get("code") or a.get("_id") or "")
+        items.append(
+            AchievementItem(
+                id=aid,
+                title=a.get("title") or a.get("name") or "Achievement",
+                description=a.get("description") or "",
+                icon=a.get("icon") or "trophy",
+                xp_bonus=int(a.get("xp_bonus") or a.get("xp") or 0),
+                unlocked=aid in unlocked_ids,
+            )
+        )
+    return items
+
+
+async def get_leaderboard_entries(db: Any) -> List[LeaderboardEntry]:
+    docs = await ttl_cache.get_or_load(
+        "leaderboard:top25",
+        lambda: db["leaderboard_entries"].find({}).sort("xp", -1).limit(25).to_list(length=25),
+        ttl_seconds=15.0,
+    )
+    return [
+        LeaderboardEntry(
+            rank=idx + 1,
+            user_id=d["user_id"],
+            username=d["username"],
+            full_name=d["full_name"],
+            avatar_initials=d.get("avatar_initials", d["username"][:2].upper()),
+            level=d.get("level", 1),
+            xp=d.get("xp", 0),
+            problems_solved=d.get("problems_solved", 0),
+            streak_days=d.get("streak_days", 1),
+        )
+        for idx, d in enumerate(docs)
+    ]
 
 
 async def get_dashboard_data(db: Any, user: Dict[str, Any]) -> DashboardResponse:
     user_id = user["id"]
-    progress = await db["user_progress"].find_one({"user_id": user_id}) or {}
+    progress_raw, all_problems, proj_count, lab_count, recent_subs = await asyncio.gather(
+        db["user_progress"].find_one({"user_id": user_id}),
+        ttl_cache.get_or_load(
+            "catalog:coding_problems",
+            lambda: db["coding_problems"].find({}).sort("number", 1).to_list(length=50),
+            ttl_seconds=30.0,
+        ),
+        ttl_cache.get_or_load(
+            "catalog:projects_count",
+            lambda: db["projects"].count_documents({}),
+            ttl_seconds=30.0,
+        ),
+        ttl_cache.get_or_load(
+            "catalog:labs_count",
+            lambda: db["labs"].count_documents({}),
+            ttl_seconds=30.0,
+        ),
+        db["submissions"].find({"user_id": user_id}).sort("created_at", -1).limit(5).to_list(length=5),
+    )
+    progress = progress_raw or {}
     solved_ids = set(progress.get("solved_problem_ids", []))
     completed_labs = set(progress.get("completed_lab_ids", []))
     completed_projects = set(progress.get("completed_project_ids", []))
 
-    total_problems = await db["coding_problems"].count_documents({})
-    total_projects = max(await db["projects"].count_documents({}), 10)
-    total_labs = max(await db["labs"].count_documents({}), 24)
+    total_problems = len(all_problems)
+    total_projects = max(int(proj_count), 10)
+    total_labs = max(int(lab_count), 24)
 
     problems_solved = len(solved_ids)
     projects_completed = len(completed_projects)
@@ -56,7 +128,6 @@ async def get_dashboard_data(db: Any, user: Dict[str, Any]) -> DashboardResponse
     )
 
     # Recommended challenges: unsolved problems prioritizing daily challenge & medium/easy progression
-    all_problems = await db["coding_problems"].find({}).sort("number", 1).to_list(length=50)
     recommended: List[RecommendedChallengeItem] = []
     for p in all_problems:
         if p["id"] not in solved_ids:
@@ -79,14 +150,7 @@ async def get_dashboard_data(db: Any, user: Dict[str, Any]) -> DashboardResponse
         if len(recommended) >= 4:
             break
 
-    # Recently attempted from submissions
-    recent_subs = (
-        await db["submissions"]
-        .find({"user_id": user_id})
-        .sort("created_at", -1)
-        .limit(5)
-        .to_list(length=5)
-    )
+    # Recently attempted from submissions (already fetched concurrently above)
     prob_lookup = {p["id"]: p for p in all_problems}
     recently_attempted: List[RecentAttemptItem] = []
     for s in recent_subs:
@@ -263,4 +327,39 @@ async def get_dashboard_data(db: Any, user: Dict[str, Any]) -> DashboardResponse
         recently_attempted=recently_attempted,
         learning_paths=learning_paths,
         lab_categories=lab_categories,
+    )
+
+
+async def get_dashboard_bootstrap(db: Any, user: Dict[str, Any]) -> DashboardBootstrapResponse:
+    """Gather all 8 dashboard panels concurrently in a single HTTP round-trip."""
+    from app.debugging import profile_service
+    from app.devlabs import service as devlabs_service
+    from app.reverse_classroom import service as rc_service
+    from app.services import project_service
+
+    user_id = user["id"]
+    results = await asyncio.gather(
+        get_dashboard_data(db, user),
+        devlabs_service.dashboard(db, user),
+        rc_service.get_performance_dashboard(db, user_id),
+        profile_service.build_intelligence_dashboard(db, user_id),
+        get_user_achievements(db, user_id),
+        project_service.list_projects(db, user_id),
+        get_leaderboard_entries(db),
+        return_exceptions=True,
+    )
+
+    dash, dev, teach, dbg, achs, projs, lb = results
+    if isinstance(dash, BaseException):
+        raise dash
+
+    return DashboardBootstrapResponse(
+        user=_to_user_public(user),
+        dashboard=dash,
+        devlabs=None if isinstance(dev, BaseException) else dev,
+        teaching=None if isinstance(teach, BaseException) else teach,
+        debugging=None if isinstance(dbg, BaseException) else dbg,
+        achievements=[] if isinstance(achs, BaseException) else achs,
+        projects=[] if isinstance(projs, BaseException) else projs,
+        leaderboard=[] if isinstance(lb, BaseException) else lb,
     )

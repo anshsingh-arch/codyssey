@@ -1,7 +1,18 @@
-﻿from typing import Any, Dict, List, Optional
+import asyncio
+import re
+from typing import Any, AsyncIterator, Dict, List, Optional
 import httpx
 from app.core.config import settings
-from app.core.exceptions import SandboxUnavailableException
+from app.core.exceptions import AppException, SandboxUnavailableException
+from app.core.http_client import http_pool
+
+_JOB_ID_RE = re.compile(r"^job_[a-f0-9]{14}$")
+
+
+def _validate_job_id(job_id: str) -> str:
+    if not _JOB_ID_RE.match(job_id):
+        raise AppException(400, "Invalid execution job ID", "INVALID_JOB_ID")
+    return job_id
 
 
 class SandboxClient:
@@ -30,10 +41,12 @@ class SandboxClient:
             "time_limit_ms": time_limit_ms,
         }
         try:
-            async with httpx.AsyncClient(timeout=self.timeout + 2.0) as client:
-                resp = await client.post(f"{self.base_url}/execute", json=payload)
-                resp.raise_for_status()
-                return resp.json()
+            client = http_pool.get_client()
+            resp = await client.post(
+                f"{self.base_url}/execute", json=payload, timeout=self.timeout + 2.0
+            )
+            resp.raise_for_status()
+            return resp.json()
         except httpx.HTTPError as exc:
             raise SandboxUnavailableException(
                 f"Isolated execution sandbox error: {exc}"
@@ -135,22 +148,28 @@ class SandboxClient:
 
         if settings.EXECUTION_PROVIDER.lower() != "local" and oc.configured():
             return True
-        try:
-            async with httpx.AsyncClient(timeout=2.0) as client:
-                resp = await client.get(f"{self.base_url}/health")
+        client = http_pool.get_client()
+        for attempt in range(2):
+            try:
+                resp = await client.get(f"{self.base_url}/health", timeout=2.0)
                 return resp.status_code == 200
-        except httpx.HTTPError:
-            return False
+            except httpx.HTTPError:
+                if attempt == 0:
+                    await asyncio.sleep(0.08)
+                    continue
+        return False
 
     async def run_project(self, job: Dict[str, Any]) -> Dict[str, Any]:
         """Run a multi-file lab workspace (server + hidden HTTP tests) in the sandbox."""
         headers = {"X-Sandbox-Token": settings.SANDBOX_TOKEN} if settings.SANDBOX_TOKEN else {}
         timeout = float(job.get("timeout_s", 25)) + 30.0
         try:
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                resp = await client.post(f"{self.base_url}/run-project", json=job, headers=headers)
-                resp.raise_for_status()
-                return resp.json()
+            client = http_pool.get_client()
+            resp = await client.post(
+                f"{self.base_url}/run-project", json=job, headers=headers, timeout=timeout
+            )
+            resp.raise_for_status()
+            return resp.json()
         except httpx.HTTPError as exc:
             raise SandboxUnavailableException(
                 f"Execution sandbox is unreachable at {self.base_url} ({type(exc).__name__}). "
@@ -158,13 +177,73 @@ class SandboxClient:
             ) from exc
 
     async def capabilities(self) -> Dict[str, Any]:
-        try:
-            async with httpx.AsyncClient(timeout=3.0) as client:
-                resp = await client.get(f"{self.base_url}/capabilities")
+        client = http_pool.get_client()
+        for attempt in range(2):
+            try:
+                resp = await client.get(f"{self.base_url}/capabilities", timeout=3.0)
                 resp.raise_for_status()
                 return resp.json()
-        except httpx.HTTPError:
-            return {}
+            except httpx.HTTPError:
+                if attempt == 0:
+                    await asyncio.sleep(0.08)
+                    continue
+        return {}
+
+    async def enqueue_execute(
+        self,
+        language: str,
+        code: str,
+        test_cases: List[Dict[str, Any]],
+        time_limit_ms: int = 3000,
+    ) -> Dict[str, Any]:
+        """Enqueue a non-blocking execution job on the sandbox worker queue."""
+        payload = {
+            "language": language,
+            "code": code,
+            "test_cases": test_cases,
+            "time_limit_ms": time_limit_ms,
+        }
+        try:
+            client = http_pool.get_client()
+            resp = await client.post(
+                f"{self.base_url}/jobs/execute", json=payload, timeout=5.0
+            )
+            resp.raise_for_status()
+            return resp.json()
+        except httpx.HTTPError as exc:
+            raise SandboxUnavailableException(
+                f"Isolated execution sandbox queue error: {exc}"
+            ) from exc
+
+    async def get_job(self, job_id: str) -> Dict[str, Any]:
+        safe_id = _validate_job_id(job_id)
+        try:
+            client = http_pool.get_client()
+            resp = await client.get(f"{self.base_url}/jobs/{safe_id}", timeout=5.0)
+            resp.raise_for_status()
+            return resp.json()
+        except httpx.HTTPError as exc:
+            raise SandboxUnavailableException(
+                f"Isolated execution sandbox job error: {exc}"
+            ) from exc
+
+    async def stream_job(self, job_id: str) -> AsyncIterator[str]:
+        safe_id = _validate_job_id(job_id)
+        client = http_pool.get_client()
+        try:
+            async with client.stream(
+                "GET",
+                f"{self.base_url}/jobs/{safe_id}/stream",
+                timeout=self.timeout + 15.0,
+            ) as resp:
+                resp.raise_for_status()
+                async for chunk in resp.aiter_text():
+                    if chunk:
+                        yield chunk
+        except httpx.HTTPError as exc:
+            raise SandboxUnavailableException(
+                f"Isolated execution sandbox stream error: {exc}"
+            ) from exc
 
 
 sandbox_client = SandboxClient()

@@ -125,38 +125,15 @@ async def submit_code(
     )
 
     if verdict == "Accepted" and not already_solved:
-        xp_awarded = problem.get("xp_reward", 50)
-        new_xp = progress.get("xp", 0) + xp_awarded
-        new_level = max(1, (new_xp // 250) + 1)
-        solved_count = len(set(progress.get("solved_problem_ids", [])) | {payload.problem_id})
+        from app.services.xp_service import award_user_xp
 
-        await db["user_progress"].update_one(
-            {"user_id": user_id},
-            {
-                "$addToSet": {"solved_problem_ids": payload.problem_id},
-                "$set": {
-                    "xp": new_xp,
-                    "level": new_level,
-                    "updated_at": datetime.now(timezone.utc),
-                },
-            },
-            upsert=True,
+        xp_res = await award_user_xp(
+            db,
+            user,
+            problem.get("xp_reward", 50),
+            add_solved_problem=payload.problem_id,
         )
-        await db["users"].update_one(
-            {"id": user_id},
-            {"$set": {"xp": new_xp, "level": new_level}},
-        )
-        await db["leaderboard_entries"].update_one(
-            {"user_id": user_id},
-            {
-                "$set": {
-                    "xp": new_xp,
-                    "level": new_level,
-                    "problems_solved": solved_count,
-                }
-            },
-            upsert=True,
-        )
+        xp_awarded = xp_res["xp_awarded"]
 
     now = datetime.now(timezone.utc)
     submission_doc = {

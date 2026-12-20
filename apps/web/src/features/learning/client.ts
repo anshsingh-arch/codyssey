@@ -1,3 +1,5 @@
+import { getAuthHeaders } from '../edu/apiClient'
+
 export interface Progress {
   checks: string[]
   practicePassed: boolean
@@ -41,7 +43,11 @@ function learner() {
 export async function learningRequest<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/learning/${path}`, {
     method: body ? 'POST' : 'GET',
-    headers: { 'Content-Type': 'application/json', 'X-Codyssey-Learner': learner() },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Codyssey-Learner': learner(),
+      ...getAuthHeaders(),
+    },
     ...(body ? { body: JSON.stringify(body) } : {}),
     ...(signal ? { signal } : {}),
   })

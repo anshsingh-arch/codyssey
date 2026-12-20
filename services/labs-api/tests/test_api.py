@@ -72,3 +72,31 @@ def test_labs_and_query_runners():
         )
         assert api_res.status_code == 200
         assert api_res.json()["status_code"] == 200
+
+
+@pytest.mark.asyncio
+async def test_sqlite_document_persistence_round_trip(tmp_path):
+    from datetime import datetime, timezone
+    from app.db.database import PersistentSQLiteDatabase
+
+    db_file = tmp_path / "codyssey_roundtrip.sqlite3"
+    created_at = datetime(2026, 12, 20, 12, 0, 0, tzinfo=timezone.utc)
+
+    db1 = PersistentSQLiteDatabase(db_file)
+    await db1["users"].insert_one({
+        "id": "usr_persist_01",
+        "email": "persist@codyssey.dev",
+        "xp": 320,
+        "created_at": created_at,
+    })
+    await db1["users"].update_one({"id": "usr_persist_01"}, {"$inc": {"xp": 80}})
+    db1.close()
+
+    # Reopen from disk and verify durable state + datetime deserialization
+    db2 = PersistentSQLiteDatabase(db_file)
+    restored = await db2["users"].find_one({"email": "persist@codyssey.dev"})
+    db2.close()
+
+    assert restored is not None
+    assert restored["xp"] == 400
+    assert restored["created_at"] == created_at

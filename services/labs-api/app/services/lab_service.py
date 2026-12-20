@@ -169,24 +169,18 @@ async def submit_lab(
     xp_awarded = 0
 
     if passed and not already_done:
-        xp_awarded = doc.get("xp_reward", 75)
-        new_xp = progress.get("xp", user.get("xp", 0)) + xp_awarded
-        new_level = max(1, (new_xp // 250) + 1)
-        await db["user_progress"].update_one(
-            {"user_id": user_id},
-            {
-                "$addToSet": {"completed_lab_ids": doc["id"]},
-                "$set": {"xp": new_xp, "level": new_level, "updated_at": datetime.now(timezone.utc)},
-            },
-            upsert=True,
+        from app.services.xp_service import award_user_xp
+
+        xp_res = await award_user_xp(
+            db,
+            user,
+            doc.get("xp_reward", 75),
+            add_completed_lab=doc["id"],
         )
-        await db["users"].update_one({"id": user_id}, {"$set": {"xp": new_xp, "level": new_level}})
-        await db["leaderboard_entries"].update_one(
-            {"user_id": user_id}, {"$set": {"xp": new_xp, "level": new_level}}, upsert=True
-        )
+        xp_awarded = xp_res["xp_awarded"]
 
         # Unlock achievement if >= 5 labs completed
-        total_labs_done = len(set(progress.get("completed_lab_ids", [])) | {doc["id"]})
+        total_labs_done = xp_res["completed_lab_count"]
         if total_labs_done >= 5:
             existing_ach = await db["user_achievements"].find_one(
                 {"user_id": user_id, "achievement_id": "ach_lab_explorer"}

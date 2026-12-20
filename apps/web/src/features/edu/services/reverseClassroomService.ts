@@ -1,4 +1,5 @@
 import { API_BASE, ApiError, apiRequest, getAuthHeaders } from '../apiClient'
+import { streamSsePost } from '../sseClient'
 import type {
   CreateSessionPayload,
   LanguageMode,
@@ -61,6 +62,32 @@ export const reverseClassroomService = {
       {
         method: "POST",
         body: JSON.stringify({ content, language }),
+      }
+    );
+  },
+
+  streamMessage(
+    sessionId: string,
+    content: string,
+    language?: LanguageMode,
+    callbacks: {
+      onStatus?: (stage: string) => void;
+      onToken?: (delta: string) => void;
+      signal?: AbortSignal;
+    } = {}
+  ): Promise<TeacherMessageResponse> {
+    return streamSsePost<TeacherMessageResponse>(
+      `/reverse-classroom/sessions/${encodeURIComponent(sessionId)}/message/stream`,
+      { content, language },
+      {
+        signal: callbacks.signal,
+        onEvent: (event, data) => {
+          if (event === "status" && typeof data.stage === "string") {
+            callbacks.onStatus?.(data.stage);
+          } else if (event === "token" && typeof data.delta === "string") {
+            callbacks.onToken?.(data.delta);
+          }
+        },
       }
     );
   },

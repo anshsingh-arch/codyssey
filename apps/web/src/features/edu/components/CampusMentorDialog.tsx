@@ -22,8 +22,13 @@ export function CampusMentorDialog({ onClose }: { onClose: () => void }) {
   const endRef = useRef<HTMLDivElement>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const audioUrlRef = useRef<string | null>(null)
+  const streamAbortRef = useRef<AbortController | null>(null)
+  const tempIdRef = useRef(0)
   const voiceEnabledRef = useRef(true)
-  voiceEnabledRef.current = voiceEnabled
+
+  useEffect(() => {
+    voiceEnabledRef.current = voiceEnabled
+  }, [voiceEnabled])
 
   const stopSpeech = useCallback(() => {
     if (audioRef.current) {
@@ -96,6 +101,7 @@ export function CampusMentorDialog({ onClose }: { onClose: () => void }) {
       })
     return () => {
       active = false
+      streamAbortRef.current?.abort()
       stopSpeech()
     }
   }, [speakText, stopSpeech])
@@ -109,13 +115,57 @@ export function CampusMentorDialog({ onClose }: { onClose: () => void }) {
     if (!trimmed || sending) return
     setSending(true)
     setInput('')
+
+    tempIdRef.current += 1
+    const seq = tempIdRef.current
+    const tempUserId = `pending_user_${seq}`
+    const tempMentorId = `pending_mentor_${seq}`
+    const nowIso = new Date().toISOString()
+    setMessages((prev) => [
+      ...prev,
+      { id: tempUserId, role: 'user', content: trimmed, created_at: nowIso, suggested_routes: [] },
+      { id: tempMentorId, role: 'mentor', content: '', created_at: nowIso, suggested_routes: [] },
+    ])
+
+    const controller = new AbortController()
+    streamAbortRef.current?.abort()
+    streamAbortRef.current = controller
+
     try {
-      const res = await mentorService.sendChatMessage(trimmed)
-      setMessages((prev) => [...prev, res.user_message, res.mentor_message])
+      const res = await mentorService.streamChatMessage(trimmed, {
+        signal: controller.signal,
+        onToken: (delta) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === tempMentorId ? { ...m, content: `${m.content}${delta}` } : m,
+            ),
+          )
+        },
+      })
+      setMessages((prev) => [
+        ...prev.filter((m) => m.id !== tempUserId && m.id !== tempMentorId),
+        res.user_message,
+        res.mentor_message,
+      ])
       void speakText(res.mentor_message.content)
     } catch {
-      setInput(trimmed)
+      if (controller.signal.aborted) return
+      try {
+        const res = await mentorService.sendChatMessage(trimmed)
+        setMessages((prev) => [
+          ...prev.filter((m) => m.id !== tempUserId && m.id !== tempMentorId),
+          res.user_message,
+          res.mentor_message,
+        ])
+        void speakText(res.mentor_message.content)
+      } catch {
+        setMessages((prev) => prev.filter((m) => m.id !== tempUserId && m.id !== tempMentorId))
+        setInput(trimmed)
+      }
     } finally {
+      if (streamAbortRef.current === controller) {
+        streamAbortRef.current = null
+      }
       setSending(false)
     }
   }

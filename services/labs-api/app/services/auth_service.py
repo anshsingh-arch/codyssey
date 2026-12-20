@@ -3,6 +3,7 @@ from typing import Any, Dict, Optional
 import uuid
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from app.core.cache import ttl_cache
 from app.core.exceptions import ConflictException, UnauthorizedException
 from app.core.security import (
     create_access_token,
@@ -81,6 +82,7 @@ async def register_user(db: Any, payload: UserRegister) -> TokenResponse:
             "streak_days": 1,
         }
     )
+    ttl_cache.invalidate("leaderboard:top25")
 
     token = create_access_token(user_id)
     return TokenResponse(access_token=token, user=_to_user_public(user_doc))

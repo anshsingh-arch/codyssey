@@ -4,9 +4,10 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
+from app.core.sse import SSE_HEADERS
 from app.db.database import get_db
 from app.reverse_classroom import sarvam_service
 from app.mentor.aggregator import aggregate_student_activity
@@ -14,6 +15,7 @@ from app.mentor.ai_service import (
     clear_chat_history,
     generate_mentor_chat_reply,
     get_chat_history,
+    stream_mentor_chat_reply,
     synthesize_overview_with_ai,
 )
 from app.mentor.analyzer import (
@@ -148,6 +150,34 @@ async def post_mentor_chat(
         user_message=user_msg,
         mentor_message=mentor_msg,
         ai_powered=ai_powered,
+    )
+
+
+@router.post("/chat/stream")
+async def post_mentor_chat_stream(
+    payload: MentorChatRequest,
+    db: Any = Depends(get_db),
+    current_user: Dict[str, Any] = Depends(get_current_user_optional),
+):
+    snapshot, raw_context = await aggregate_student_activity(db, current_user)
+    career_goal = await _get_goal(db, snapshot.user_id)
+    strengths, weaknesses = analyze_strengths_and_weaknesses(snapshot)
+    recommendations = generate_deterministic_recommendations(
+        snapshot, raw_context, weaknesses, career_goal
+    )
+    return StreamingResponse(
+        stream_mentor_chat_reply(
+            db,
+            snapshot.user_id,
+            payload.message,
+            snapshot,
+            career_goal,
+            strengths,
+            weaknesses,
+            recommendations,
+        ),
+        media_type="text/event-stream",
+        headers=SSE_HEADERS,
     )
 
 

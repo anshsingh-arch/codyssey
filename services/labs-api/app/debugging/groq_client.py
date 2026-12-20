@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional
 
 import httpx
 
 from app.core.config import settings
+from app.core.http_client import http_pool
 
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODELS = [
@@ -64,8 +65,10 @@ async def chat_completion(
             payload["response_format"] = {"type": "json_object"}
 
         try:
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                resp = await client.post(GROQ_API_URL, json=payload, headers=headers)
+            client = http_pool.get_client()
+            resp = await client.post(
+                GROQ_API_URL, json=payload, headers=headers, timeout=timeout
+            )
             if resp.status_code == 200:
                 data = resp.json()
                 content = (
@@ -84,6 +87,80 @@ async def chat_completion(
         except Exception:
             return None
     return None
+
+
+async def stream_chat_completion(
+    messages: List[Dict[str, str]],
+    *,
+    temperature: float = 0.45,
+    max_tokens: int = 900,
+    json_mode: bool = False,
+    timeout: float = 35.0,
+) -> AsyncIterator[str]:
+    """Stream content delta tokens from Groq using the shared pooled AsyncClient."""
+    if not is_configured():
+        return
+
+    headers = {
+        "Authorization": f"Bearer {settings.GROQ_API_KEY.strip()}",
+        "Content-Type": "application/json",
+    }
+
+    models_to_try: List[str] = []
+    if settings.GROQ_MODEL and settings.GROQ_MODEL.strip():
+        models_to_try.append(settings.GROQ_MODEL.strip())
+    for m in DEFAULT_MODELS:
+        if m not in models_to_try:
+            models_to_try.append(m)
+
+    client = http_pool.get_client()
+    for model in models_to_try:
+        payload: Dict[str, Any] = {
+            "model": model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "stream": True,
+        }
+        if json_mode:
+            payload["response_format"] = {"type": "json_object"}
+
+        yielded_any = False
+        try:
+            async with client.stream(
+                "POST", GROQ_API_URL, json=payload, headers=headers, timeout=timeout
+            ) as resp:
+                if resp.status_code != 200:
+                    if resp.status_code in (404, 429, 500, 502, 503, 504):
+                        continue
+                    return
+                async for raw_line in resp.aiter_lines():
+                    line = raw_line.strip()
+                    if not line or not line.startswith("data:"):
+                        continue
+                    data_str = line[5:].strip()
+                    if data_str == "[DONE]":
+                        break
+                    try:
+                        chunk_obj = json.loads(data_str)
+                    except json.JSONDecodeError:
+                        continue
+                    delta = (
+                        chunk_obj.get("choices", [{}])[0]
+                        .get("delta", {})
+                        .get("content")
+                    )
+                    if delta:
+                        yielded_any = True
+                        yield str(delta)
+            if yielded_any:
+                return
+        except httpx.HTTPError:
+            if yielded_any:
+                return
+            continue
+        except Exception:
+            return
 
 
 def _extract_json_object(raw: str) -> Optional[Dict[str, Any]]:

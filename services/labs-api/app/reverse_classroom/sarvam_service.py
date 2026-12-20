@@ -18,6 +18,7 @@ from fastapi import HTTPException
 
 from app.core.config import settings
 from app.core.exceptions import AppException
+from app.core.http_client import http_pool
 
 SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text"
 SARVAM_TTS_URL = "https://api.sarvam.ai/text-to-speech"
@@ -224,13 +225,14 @@ async def transcribe_audio(
     last_error: Optional[str] = None
     for attempt in range(2):
         try:
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                resp = await client.post(
-                    SARVAM_STT_URL,
-                    headers=headers,
-                    data=form_data,
-                    files={"file": (filename, audio_bytes, mime)},
-                )
+            client = http_pool.get_client()
+            resp = await client.post(
+                SARVAM_STT_URL,
+                headers=headers,
+                data=form_data,
+                files={"file": (filename, audio_bytes, mime)},
+                timeout=timeout,
+            )
             if resp.status_code == 200:
                 payload = resp.json()
                 transcript = str(payload.get("transcript") or "").strip()
@@ -307,8 +309,10 @@ async def synthesize_speech(
     last_error: Optional[str] = None
     for attempt in range(2):
         try:
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                resp = await client.post(SARVAM_TTS_URL, headers=headers, json=body)
+            client = http_pool.get_client()
+            resp = await client.post(
+                SARVAM_TTS_URL, headers=headers, json=body, timeout=timeout
+            )
             if resp.status_code == 200:
                 data = resp.json()
                 audios = data.get("audios") or []
@@ -362,13 +366,15 @@ async def stream_speech(
         "output_audio_codec": "mp3",
     }
 
-    async with httpx.AsyncClient(timeout=timeout) as client:
-        async with client.stream("POST", SARVAM_TTS_STREAM_URL, headers=headers, json=body) as resp:
-            if resp.status_code != 200:
-                raise HTTPException(
-                    status_code=502,
-                    detail=f"Sarvam TTS stream failed ({_extract_sarvam_error(resp)})",
-                )
-            async for chunk in resp.aiter_bytes():
-                if chunk:
-                    yield chunk
+    client = http_pool.get_client()
+    async with client.stream(
+        "POST", SARVAM_TTS_STREAM_URL, headers=headers, json=body, timeout=timeout
+    ) as resp:
+        if resp.status_code != 200:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Sarvam TTS stream failed ({_extract_sarvam_error(resp)})",
+            )
+        async for chunk in resp.aiter_bytes():
+            if chunk:
+                yield chunk

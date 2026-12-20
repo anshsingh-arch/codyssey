@@ -474,17 +474,27 @@ export default function App() {
 
   if (isLandingRoute(pathname)) {
     return (
-      <Suspense fallback={null}>
-        <LandingPage />
-      </Suspense>
+      <RenderBoundary
+        key={`landing-${attempt}`}
+        fallback={<ViewportError message="Something went wrong loading the home page." onRetry={retry} />}
+      >
+        <Suspense fallback={null}>
+          <LandingPage />
+        </Suspense>
+      </RenderBoundary>
     )
   }
 
   if (isDashboardRoute(pathname)) {
     return (
-      <Suspense fallback={<div className="viewport-message" role="status">Loading Student Dashboard…</div>}>
-        <StudentDashboard />
-      </Suspense>
+      <RenderBoundary
+        key={`dashboard-${attempt}`}
+        fallback={<ViewportError message="Something went wrong loading the Student Dashboard." onRetry={retry} />}
+      >
+        <Suspense fallback={<div className="viewport-message" role="status">Loading Student Dashboard…</div>}>
+          <StudentDashboard />
+        </Suspense>
+      </RenderBoundary>
     )
   }
 

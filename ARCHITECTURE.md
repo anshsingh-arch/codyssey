@@ -1,42 +1,53 @@
-# Proposed architecture
+# Codyssey System Architecture
 
-## Stack and repository boundaries
-Stage 1 uses Vite, React, strict TypeScript, Three.js, R3F, Drei, Zustand and Lucide. See the [locked frontend stack](apps/web/package.json). Later stages may use Rapier for collision after profiling and Monaco for the desktop editor with an accessible mobile fallback. Proposed services use Python/FastAPI, PostgreSQL, Pytest, AST analysis, an LLM adapter behind the pedagogy policy and an isolated runner separate from the API process.
+## 1. Stack & Repository Boundaries
+
+Codyssey is a unified 3-service monorepo built for stability, low latency, and clean separation between the 3D/UI client, the API/data plane, and untrusted learner code execution.
 
 ```text
-apps/web/src/
-  app/                 routing and shell
-  world/               scene, terrain, lighting, districts
-  world/config/        campus coordinates, spawn and entrances
-  world/assets/        manifest, loaders, model wrappers
-  world/player/        input, locomotion, camera, collision
-  world/interactions/  proximity, NPCs, district transitions
-  features/            learn, practice, teach, compete, mastery
-  ui/                  HUD, minimap, dialogue, accessibility
-  state/               transient world state and server sync
-apps/web/public/assets/ licensed runtime assets only
-services/api/          FastAPI routes, schemas, auth, progress
-services/runner/       isolated execution worker and tests
-services/api/pedagogy/ AST evidence, hint policy, LLM adapter
-packages/contracts/    shared API schemas or generated types
- tests/                integration and end-to-end checks
- docs/                 source of truth and evidence
+apps/web/                     React 19 + TypeScript + Vite 8 + Three.js (R3F/Drei) + Zustand
+  src/app/                    App router, global RenderBoundary crash guards, shell styles
+  src/features/landing/       Landing page, Ask Astra guide, LogoCutoutPreloader, command palette
+  src/features/edu/           Student Dashboard, SSE client, Labs, Arena, Reverse Classroom, Mentor UI
+  src/world/                  3D Knowledge Campus scene, terrain, foliage, districts, interiors
+  src/world/camera/           Orthographic inspection camera & damped zoom
+  src/world/player/           Fixed-step physics, sub-frame interpolation, distortion-free FOV, avatars
+  src/ui/                     Campus HUD, minimap, map modal, guide modal, avatar selector, Astra flag card
+services/labs-api/            Unified FastAPI Backend (:4000) — serves /api/v1/* and /api/learning/*
+  app/api/v1/routers/         Auth, Dashboard/Bootstrap, Labs, DevLabs, Projects, Arena, Debugging, Mentor, Reverse Classroom
+  app/learning/               Unified Temple Classroom AST evaluator & deterministic coaching (/api/learning/*)
+  app/core/                   Settings, bcrypt/JWT security, TTL cache, shared pooled httpx.AsyncClient, SSE helpers
+  app/db/                     4-mode DB manager: SQLite (default), PostgreSQL JSONB (asyncpg), MongoDB (Motor), In-Memory
+  app/services/               Parallel dashboard bootstrap, atomic XP/leaderboard service, sandbox client
+services/sandbox/             Isolated Code Execution Microservice (:8001)
+  main.py                     /health, /execute, /run-project, /jobs/execute, /jobs/{id}, /jobs/{id}/stream
+  queue_worker.py             Bounded async worker queue (in-memory locally, optional Redis via REDIS_URL)
+services/api/                 Legacy standalone Temple Classroom API (retained for compatibility tests)
+docs/                         Source-of-truth design specs, roadmap, and BUILD_STATUS.md
 ```
 
-## Scene contracts
+## 2. Frontend & 3D Campus Contracts
 
-Stage 6.5 exploration uses a fixed-step kinematic controller and a derived perspective camera. The orthographic camera is available for inspection. [Gameplay](docs/GAMEPLAY_ARCHITECTURE.md) · [Physics](docs/PHYSICS_SYSTEM.md) · [Camera](docs/CAMERA_SYSTEM.md) · [Controls](docs/CONTROL_SPECIFICATION.md)
-World coordinates use X/Z ground, Y up, north = negative Z. Define District {id, position, rotation, bounds, entrance, interactionRadius, assetId, route, accent}. Asset {id, source, localPath, license, scale, orientation, clips, status}. Player input adapter handles keyboard/touch; controller owns movement; camera reads player transform. Use delta time, clamp frame spikes, reset keys on blur. Keep per-frame transforms outside React state; update HUD only when necessary. Load interiors on demand and restore position on return. Use simplified colliders, instancing, texture budgets and disposal.
+- **Crash Isolation**: Top-level `<RenderBoundary>` guards wrap `LandingPage`, `StudentDashboard`, and `WorldViewport` independently so an error in one view offers immediate recovery without blanking the app.
+- **3D Rendering Stability**:
+  - Distortion-free camera projection (`54°` default vertical FOV, constant FOV + smooth dolly zoom in 3rd-person, `near = 0.22` for depth precision, continuous binary-refined camera collision pullback).
+  - Fixed `1/120s` physics stepping with sub-frame alpha interpolation, critically-damped look smoothing, and zero idle React re-render storms (`mapPlayer` scoped out of the `Canvas` parent tree).
+  - Trilinear mipmap filtering + GPU-capped anisotropic filtering + proportional UV tiling across all procedural textures, plus screen-space sky dithering and polygon-offset layering to eliminate coplanar Z-fighting.
+- **Dashboard Data Flow**: `StudentDashboard` loads via a single aggregated `GET /api/v1/progress/dashboard/bootstrap` call (with graceful fallback to individual endpoints or local offline preview mode if the backend is unavailable).
 
-## Data and API (proposed)
+## 3. Unified Backend & Database Layer
 
-The interaction prototype loads one world scene at a time. The campus controller selects nearby actions from district configuration, remembers the exterior location, and swaps to the lazy-loaded district room after the module is available. HTML activity dialogs pause locomotion and restore viewport focus on close. The versioned local exploration record is separate from academic data.
-User, Topic, ExerciseVersion, Attempt, HintEvent, ExplanationAssessment, MasteryRecord, CompetitionSubmission, Asset-independent WorldProgress. Server owns identity, scoring, hint level and mastery. Proposed routes: GET /topics, POST /attempts, POST /attempts/{id}/run, POST /attempts/{id}/hint, POST /teach/assess, POST /mastery/verify, GET /progress, GET /leaderboard. Validate schemas, auth ownership, rate limits and idempotency. No real endpoints yet.
+- **Single API Origin**: Vite proxies both `/api/v1/*` and `/api/learning/*` to `http://127.0.0.1:4000`.
+- **Database Modes (`DATABASE_MODE`)**:
+  - `sqlite` *(default)*: Zero-config persistent local database at `services/labs-api/data/codyssey_labs.sqlite3` with WAL mode and `datetime`-preserving JSON serialization.
+  - `postgres`: Production `PostgresJSONBDatabase` (`asyncpg` connection pool, GIN-indexed `JSONB` tables, `SELECT ... FOR UPDATE` row-locked atomic transactions).
+  - `mongodb`: Async Motor client (`MONGODB_URI`, `MONGODB_DB_NAME=codyssey_labs`) with automatic fallback to SQLite if unreachable in local dev.
+  - `memory`: Fast ephemeral store used automatically under `pytest`.
+- **Atomic Scoring & Caching**: All XP, level, and leaderboard mutations route through `app/services/xp_service.py` with automatic TTL cache invalidation.
+- **Pooled Outbound HTTP & Streaming**: One lifespan-managed `httpx.AsyncClient` (`app/core/http_client.py`) serves Sandbox, Groq, Sarvam, and coaching requests; Astra Mentor and Reverse Classroom stream responses incrementally over SSE with `AbortController` cleanup.
+- **Global Error Guard**: Unhandled exceptions return clean JSON `500` responses without exposing tracebacks.
 
-## AI and code execution
+## 4. Security & Code Execution Boundaries
 
-Stage 6 uses a loopback FastAPI service and versioned SQLite progress. It parses bounded Python source into an AST and interprets a closed set of list, indexing, iteration and output operations. There is no general-purpose execution endpoint. Submission evaluates hidden fixtures on the server and returns only the aggregate outcome. Hints are selected from reviewed cards using static and runtime evidence. The optional Responses provider may select a reviewed teaching card and has no authority over grades, hints, execution or mastery.
-Student submission → bounded event log → static AST + isolated runtime evidence → misconception hypothesis → deterministic policy selects permitted hint tier → model generates guided question → validate response → student retry. Treat model input/output as untrusted; never let it grant mastery or execute commands. Keep hidden tests and solutions server-side; do not include them in public prompts. Runner must enforce no network, non-root, resource limits, wall timeout, read-only filesystem except ephemeral workspace, output cap, and no credentials or host mounts. Container alone is not a sufficient security boundary; use stronger isolation or disable remote arbitrary execution until reviewed. Run Pytest only inside isolated worker. Avoid recording unnecessary personal information.
-
-## Testing and deployment
-Local mock service only when clearly marked. Separate environment secrets, API origin and database migrations; CI typecheck/lint/test/build when scaffold exists. Deployment target to be decided; serve frontend static assets via CDN and backend/runner separately. Do not deploy until execution and authorization boundaries pass review.
+- **Server-Owned State**: Identity (JWT + bcrypt), scores, XP, streaks, hint tiers, and hidden test fixtures are enforced server-side. AI responses are treated as untrusted text and never grant mastery or execute commands.
+- **Isolated Execution**: Learner code never runs on the API host process. Temple Classroom uses a bounded Python AST interpreter; multi-language arena/lab execution delegates to `services/sandbox` (`:8001`) behind a bounded worker queue with wall timeouts, output caps, and optional `SANDBOX_TOKEN` authentication. Production deployments use hardened non-root containers (`services/labs-api/Dockerfile`, `services/sandbox/Dockerfile`).

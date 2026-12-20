@@ -57,6 +57,7 @@ export function ReverseClassroomInWorldBar({ onOpenFullStudio }: { onOpenFullStu
   const [muted, setMuted] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const streamAbortRef = useRef<AbortController | null>(null)
 
   const speakLine = useCallback(async (active: ReverseClassroomSession, text: string) => {
     if (!text) return
@@ -138,6 +139,7 @@ export function ReverseClassroomInWorldBar({ onOpenFullStudio }: { onOpenFullStu
     void init()
     return () => {
       cancelled = true
+      streamAbortRef.current?.abort()
       if (audioRef.current) {
         audioRef.current.pause()
         audioRef.current = null
@@ -191,14 +193,40 @@ export function ReverseClassroomInWorldBar({ onOpenFullStudio }: { onOpenFullStu
     if (!trimmed || !session || sending) return
     setSending(true)
     setError(null)
+    let partial = ''
+    const controller = new AbortController()
+    streamAbortRef.current?.abort()
+    streamAbortRef.current = controller
     try {
-      const res = await reverseClassroomService.sendMessage(session.id, trimmed, session.language)
+      const res = await reverseClassroomService.streamMessage(
+        session.id,
+        trimmed,
+        session.language,
+        {
+          signal: controller.signal,
+          onToken: (delta) => {
+            partial += delta
+            useCampusStore.getState().setSoraSpeech(partial, false)
+          },
+        },
+      )
       setSession(res.session)
       setCustomInput('')
       await speakLine(res.session, res.student_message.content)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to send answer to Sora.')
+    } catch {
+      if (controller.signal.aborted) return
+      try {
+        const res = await reverseClassroomService.sendMessage(session.id, trimmed, session.language)
+        setSession(res.session)
+        setCustomInput('')
+        await speakLine(res.session, res.student_message.content)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to send answer to Sora.')
+      }
     } finally {
+      if (streamAbortRef.current === controller) {
+        streamAbortRef.current = null
+      }
       setSending(false)
     }
   }

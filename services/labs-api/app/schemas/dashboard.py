@@ -1,5 +1,8 @@
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
+from app.schemas.auth import UserPublic
+from app.schemas.leaderboard import AchievementItem, LeaderboardEntry
+from app.schemas.project import ProjectListItem
 
 
 class LabCategorySummary(BaseModel):
@@ -79,3 +82,14 @@ class DashboardResponse(BaseModel):
     recently_attempted: List[RecentAttemptItem]
     learning_paths: List[LearningPathSummary]
     lab_categories: List[LabCategorySummary]
+
+
+class DashboardBootstrapResponse(BaseModel):
+    user: UserPublic
+    dashboard: DashboardResponse
+    devlabs: Optional[Dict[str, Any]] = None
+    teaching: Optional[Dict[str, Any]] = None
+    debugging: Optional[Dict[str, Any]] = None
+    achievements: List[AchievementItem] = []
+    projects: List[ProjectListItem] = []
+    leaderboard: List[LeaderboardEntry] = []

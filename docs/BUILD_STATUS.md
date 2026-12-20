@@ -1,5 +1,22 @@
 # Build status
 
+**2026-12-20 · Full-Stack Integration, Crash-Guard Hardening, 3D Stability & Docs Sync**
+
+## Full-stack stability, crash guards & documentation sync
+
+- **3D Campus Image & Frame Stability:** Eliminated the 12.5 Hz `mapPlayer` full-scene re-render storm and camera FOV strobe (`App.tsx`, `CampusMapModal.tsx`, `useCampusGame.ts`, `WorldViewport.tsx`). Upgraded `WalkingPlayer` with distortion-free `54°` vertical FOV (constant FOV + dolly zoom in 3rd-person), `near=0.22` depth precision, sub-frame physics interpolation, critically-damped look smoothing, binary-refined continuous wall pullback, and `CampusCamera` damped zoom. Upgraded procedural/billboard textures to HiDPI with GPU-capped anisotropic trilinear filtering, proportional paver tiling, sky anti-banding dithering, hollow pond coping, and eliminated coplanar Z-fighting across outdoor campus and all 4 building interiors.
+- **Crash Guards & Resilient Local Launcher:** Wrapped `LandingPage` and `StudentDashboard` in `<RenderBoundary>` recovery boundaries alongside `WorldViewport` (`apps/web/src/app/App.tsx`); added a global JSON `500` exception handler in `services/labs-api/app/main.py`; hardened `dev.ps1` with TCP port checks to reuse already-running services cleanly without lock conflicts.
+- **Documentation Sync:** Updated `README.md`, `ARCHITECTURE.md`, and `docs/BUILD_STATUS.md` to match the unified 3-service stack (`8001` Sandbox, `4000` Unified API, `5173` Web) and 4-mode database layer (`sqlite` default, `postgres`, `mongodb`, `memory`).
+
+**2026-12-20 · Backend Architecture Upgrades (Stages A, B & C) + Student Dashboard Verified**
+
+## Backend responsiveness, reliability & Student Dashboard upgrades
+
+- **Stage A — Unified API + Parallel Bootstrap + Pooled HTTP:** Merged Temple Classroom `/api/learning/*` routes directly into `services/labs-api` (`:4000`) with dual JWT + anonymous UUID v4 learner resolution and idempotent `+100 XP` sync; simplified `apps/web/vite.config.ts` and `dev.ps1` to a 3-service local stack (`8001` Sandbox, `4000` Unified API, `5173` Web). Added `GET /api/v1/progress/dashboard/bootstrap` (`asyncio.gather` + short-lived TTL cache) cutting `StudentDashboard` mount from 8 HTTP calls to 1, and wired lifespan-managed `httpx.AsyncClient` pooling across `sandbox_client`, `groq_client`, `sarvam_service`, and `learning/coach`.
+- **Stage B — SSE Streaming + Non-Blocking Sandbox Queue & Container Hardening:** Added Server-Sent Events streaming for Astra AI Mentor (`POST /api/v1/mentor/chat/stream`) and Reverse Classroom (`POST /api/v1/reverse-classroom/sessions/{id}/message/stream`) with live incremental `student_reply` extraction and `AbortController` frontend consumers. Added bounded async worker queue + SSE verdict stream (`POST /jobs/execute`, `GET /jobs/{id}`, `GET /jobs/{id}/stream`) in `services/sandbox` with zero-config `memory` mode locally and optional `redis` mode (`REDIS_URL`), plus non-root Dockerfiles (`services/labs-api/Dockerfile`, `services/sandbox/Dockerfile`) and hardened `docker-compose.yml`.
+- **Stage C — PostgreSQL JSONB Backend + Atomic XP/Leaderboard Transactions:** Added `PostgresJSONBDatabase` (`asyncpg` + GIN-indexed `JSONB` + `SELECT ... FOR UPDATE` row-locked transactions) alongside zero-config default `sqlite` mode (`DATABASE_MODE=sqlite` | `postgres` | `mongodb` | `memory`). Consolidated all XP/leaderboard writes into race-free `app/services/xp_service.py` with automatic leaderboard cache invalidation.
+- **Verification & Limitations:** Verified `24/24` tests in `services/labs-api` (`test_api`, `test_stage_a`, `test_stage_b`, `test_stage_c`, `test_reverse_classroom_api`, `test_mentor_api`), `12/12` in `services/api`, `26/26` Vitest unit tests, ESLint (`0` errors on all modified frontend files), `tsc --noEmit && vite build`, and live end-to-end probes (warm bootstrap `18.3 ms`, live Astra SSE stream, live sandbox job queue SSE verdict). Real Docker container isolation, Redis pub/sub, and live hosted PostgreSQL connections remain deployment-verified (Docker and Redis are not installed locally on this Windows host).
+
 **2026-12-11 · Stage 6.5 immersive gameplay ready for review**
 
 ## Stage 6.5 immersive gameplay
