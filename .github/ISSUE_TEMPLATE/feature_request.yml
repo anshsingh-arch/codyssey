@@ -1,0 +1,39 @@
+name: Feature Request
+description: Propose a new learning module, 3D campus district, AI feature, or UI improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Target Area
+      options:
+        - AI Course Studio
+        - 3D Knowledge Campus
+        - Student Dashboard / Analytics / Reports
+        - Virtual Lab & Debugging
+        - Reverse Classroom (Multilingual Voice AI)
+        - Competition Arena & Leaderboard
+        - Infrastructure / Performance
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What learner problem does this solve?
+      placeholder: Explain the learning goal or workflow improvement...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      placeholder: Describe the feature, UX flow, or API design you envision...
+    validations:
+      required: true
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to help build a PR for this feature

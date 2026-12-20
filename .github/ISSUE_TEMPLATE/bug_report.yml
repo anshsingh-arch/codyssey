@@ -1,0 +1,66 @@
+name: Bug Report
+description: Report a bug or unexpected behavior on the live site or local setup
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve **CODYSSEY**! Please share enough detail so we can reproduce and fix it quickly.
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected Codyssey Module
+      options:
+        - Landing Page
+        - Student Dashboard (Overview / Skyline)
+        - AI Course Studio (YouTube Ranker / Notes / Transcript)
+        - 3D Knowledge Campus
+        - 3D Leaderboard
+        - Analytics & PDF Report Card
+        - Virtual Lab / Debugging Studio
+        - Reverse Classroom (Voice / AI Student)
+        - Competition Arena & Code Execution
+        - Auth / Supabase Storage
+        - Backend API / Deployment
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where did this happen?
+      options:
+        - Production (https://codyssey-alpha.vercel.app)
+        - Local Dev (Windows / dev.ps1)
+        - Local Dev (macOS / Linux)
+        - Docker Compose
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected instead.
+      placeholder: Describe the issue...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open https://codyssey-alpha.vercel.app/...
+        2. Click '...'
+        3. See error '...'
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Browser / Device
+      placeholder: e.g. Chrome 131 on Windows 11, Safari on iPhone 15
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or Console / Network Logs
+      description: Paste screenshots or error messages (never include API keys or passwords).

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Launch Live CODYSSEY App
+    url: https://codyssey-alpha.vercel.app
+    about: Try the live 3D Knowledge Campus, AI Course Studio, Virtual Labs, and Reverse Classroom right in your browser.
+  - name: Live Backend Health Status
+    url: https://codyssey-labs-api-sdwc.onrender.com/health
+    about: Inspect live production health diagnostics for Render Singapore + Supabase + AI providers.
+  - name: Architecture & Deployment Docs
+    url: https://github.com/anshsingh-arch/codyssey/blob/main/ARCHITECTURE.md
+    about: Read the system architecture, 3D campus design, and production deployment runbook.
