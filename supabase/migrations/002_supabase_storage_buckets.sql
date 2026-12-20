@@ -38,7 +38,7 @@ CREATE POLICY "avatars_owner_insert" ON storage.objects
     FOR INSERT TO authenticated
     WITH CHECK (
         bucket_id = 'avatars'
-        AND (storage.foldername(name))[1] = auth.uid()::TEXT
+        AND (storage.foldername(name))[1] = (select auth.uid())::TEXT
     );
 
 DROP POLICY IF EXISTS "avatars_owner_update" ON storage.objects;
@@ -46,7 +46,11 @@ CREATE POLICY "avatars_owner_update" ON storage.objects
     FOR UPDATE TO authenticated
     USING (
         bucket_id = 'avatars'
-        AND (storage.foldername(name))[1] = auth.uid()::TEXT
+        AND (storage.foldername(name))[1] = (select auth.uid())::TEXT
+    )
+    WITH CHECK (
+        bucket_id = 'avatars'
+        AND (storage.foldername(name))[1] = (select auth.uid())::TEXT
     );
 
 DROP POLICY IF EXISTS "avatars_owner_delete" ON storage.objects;
@@ -54,16 +58,16 @@ CREATE POLICY "avatars_owner_delete" ON storage.objects
     FOR DELETE TO authenticated
     USING (
         bucket_id = 'avatars'
-        AND (storage.foldername(name))[1] = auth.uid()::TEXT
+        AND (storage.foldername(name))[1] = (select auth.uid())::TEXT
     );
 
--- Private student-files bucket policies: strict owner isolation (signed URLs issued server-side)
+-- Private student-files bucket policies: strict owner isolation (SELECT + INSERT + UPDATE + DELETE for upsert)
 DROP POLICY IF EXISTS "student_files_owner_select" ON storage.objects;
 CREATE POLICY "student_files_owner_select" ON storage.objects
     FOR SELECT TO authenticated
     USING (
         bucket_id = 'student-files'
-        AND (storage.foldername(name))[1] = auth.uid()::TEXT
+        AND (storage.foldername(name))[1] = (select auth.uid())::TEXT
     );
 
 DROP POLICY IF EXISTS "student_files_owner_insert" ON storage.objects;
@@ -71,7 +75,19 @@ CREATE POLICY "student_files_owner_insert" ON storage.objects
     FOR INSERT TO authenticated
     WITH CHECK (
         bucket_id = 'student-files'
-        AND (storage.foldername(name))[1] = auth.uid()::TEXT
+        AND (storage.foldername(name))[1] = (select auth.uid())::TEXT
+    );
+
+DROP POLICY IF EXISTS "student_files_owner_update" ON storage.objects;
+CREATE POLICY "student_files_owner_update" ON storage.objects
+    FOR UPDATE TO authenticated
+    USING (
+        bucket_id = 'student-files'
+        AND (storage.foldername(name))[1] = (select auth.uid())::TEXT
+    )
+    WITH CHECK (
+        bucket_id = 'student-files'
+        AND (storage.foldername(name))[1] = (select auth.uid())::TEXT
     );
 
 DROP POLICY IF EXISTS "student_files_owner_delete" ON storage.objects;
@@ -79,5 +95,5 @@ CREATE POLICY "student_files_owner_delete" ON storage.objects
     FOR DELETE TO authenticated
     USING (
         bucket_id = 'student-files'
-        AND (storage.foldername(name))[1] = auth.uid()::TEXT
+        AND (storage.foldername(name))[1] = (select auth.uid())::TEXT
     );

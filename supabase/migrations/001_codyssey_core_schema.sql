@@ -164,6 +164,7 @@ CREATE INDEX IF NOT EXISTS idx_user_files_user_cat
     ON public.user_files (user_id, category, created_at DESC);
 
 -- 8. Row Level Security (RLS) Policies — Strict Per-User Isolation
+-- Uses `(select auth.uid())` initPlan optimization + explicit `TO authenticated` clauses.
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.courses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.course_modules ENABLE ROW LEVEL SECURITY;
@@ -174,34 +175,47 @@ ALTER TABLE public.user_files ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "profiles_select_own" ON public.profiles;
 CREATE POLICY "profiles_select_own" ON public.profiles
-    FOR SELECT USING (auth.uid() = id);
+    FOR SELECT TO authenticated
+    USING ((select auth.uid()) = id);
+
 DROP POLICY IF EXISTS "profiles_update_own" ON public.profiles;
 CREATE POLICY "profiles_update_own" ON public.profiles
-    FOR UPDATE USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
+    FOR UPDATE TO authenticated
+    USING ((select auth.uid()) = id)
+    WITH CHECK ((select auth.uid()) = id);
 
 DROP POLICY IF EXISTS "courses_all_own" ON public.courses;
 CREATE POLICY "courses_all_own" ON public.courses
-    FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+    FOR ALL TO authenticated
+    USING ((select auth.uid()) = user_id)
+    WITH CHECK ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "course_modules_all_own" ON public.course_modules;
 CREATE POLICY "course_modules_all_own" ON public.course_modules
-    FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+    FOR ALL TO authenticated
+    USING ((select auth.uid()) = user_id)
+    WITH CHECK ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "learning_progress_select_own" ON public.learning_progress;
 CREATE POLICY "learning_progress_select_own" ON public.learning_progress
-    FOR SELECT USING (auth.uid() = user_id);
+    FOR SELECT TO authenticated
+    USING ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "lab_submissions_select_own" ON public.lab_submissions;
 CREATE POLICY "lab_submissions_select_own" ON public.lab_submissions
-    FOR SELECT USING (auth.uid() = user_id);
+    FOR SELECT TO authenticated
+    USING ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "competition_scores_read_authenticated" ON public.competition_scores;
 CREATE POLICY "competition_scores_read_authenticated" ON public.competition_scores
-    FOR SELECT TO authenticated USING (TRUE);
+    FOR SELECT TO authenticated
+    USING (TRUE);
 
 DROP POLICY IF EXISTS "user_files_all_own" ON public.user_files;
 CREATE POLICY "user_files_all_own" ON public.user_files
-    FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+    FOR ALL TO authenticated
+    USING ((select auth.uid()) = user_id)
+    WITH CHECK ((select auth.uid()) = user_id);
 
 -- 9. Auto-create Profile & Progress row when a user signs up via Supabase Auth
 CREATE OR REPLACE FUNCTION public.handle_new_auth_user()
@@ -239,6 +253,9 @@ BEGIN
     RETURN NEW;
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.handle_new_auth_user() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.handle_new_auth_user() FROM anon, authenticated;
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created

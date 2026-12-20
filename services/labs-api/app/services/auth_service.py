@@ -125,6 +125,10 @@ async def _ensure_supabase_user_provisioned(
     if await db["users"].find_one({"username": username}):
         username = f"{base_username[:18]}_{user_id[:5]}"
 
+    app_meta = claims.get("app_metadata") if isinstance(claims.get("app_metadata"), dict) else {}
+    app_role = str(app_meta.get("role") or "").strip().lower()
+    safe_role = app_role if app_role in ("student", "mentor", "admin") else "student"
+
     now = datetime.now(timezone.utc)
     initials = "".join(part[0].upper() for part in full_name.split()[:2]) or "CL"
     user_doc = {
@@ -136,7 +140,7 @@ async def _ensure_supabase_user_provisioned(
         "avatar_initials": initials,
         "password_hash": "",
         "auth_provider": "supabase",
-        "role": str(claims.get("role") or "student"),
+        "role": safe_role,
         "level": 1,
         "xp": 0,
         "streak_days": 1,
