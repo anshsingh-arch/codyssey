@@ -40,6 +40,7 @@ async def lifespan(app: FastAPI):
         if (
             settings.JWT_SECRET_KEY == "dev-secret-key-change-in-production"
             and not settings.SUPABASE_JWT_SECRET.strip()
+            and not settings.SUPABASE_URL.strip()
         ):
             logger.warning(
                 "Running in production with default JWT_SECRET_KEY and no SUPABASE_JWT_SECRET. "
@@ -59,7 +60,7 @@ async def lifespan(app: FastAPI):
         "Codyssey API ready (env=%s, db=%s, supabase_auth=%s, supabase_storage=%s)",
         settings.NODE_ENV,
         db_manager.active_mode,
-        bool(settings.SUPABASE_JWT_SECRET.strip()),
+        bool(settings.SUPABASE_JWT_SECRET.strip() or settings.SUPABASE_URL.strip()),
         storage_service.is_storage_configured(),
     )
     try:
@@ -142,7 +143,9 @@ async def health_check():
         "environment": settings.NODE_ENV,
         "database_mode": db_manager.active_mode,
         "database_ready": db is not None,
-        "supabase_auth_enabled": bool(settings.SUPABASE_JWT_SECRET.strip()),
+        "supabase_auth_enabled": bool(
+            settings.SUPABASE_JWT_SECRET.strip() or settings.SUPABASE_URL.strip()
+        ),
         "supabase_storage_enabled": storage_service.is_storage_configured(),
         "execution_provider": settings.EXECUTION_PROVIDER,
         "online_compiler_configured": online_compiler.configured(),

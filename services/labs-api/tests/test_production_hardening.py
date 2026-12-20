@@ -99,6 +99,67 @@ def test_supabase_jwt_auth_provisioning_and_isolation(monkeypatch):
         assert del_a.status_code == 200
 
 
+def test_supabase_es256_jwks_verification(monkeypatch):
+    import base64
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives import serialization
+    from app.core import security
+
+    priv_key = ec.generate_private_key(ec.SECP256R1())
+    pub_nums = priv_key.public_key().public_numbers()
+    b64 = lambda n: base64.urlsafe_b64encode(n.to_bytes(32, "big")).rstrip(b"=").decode("ascii")
+    jwk_public = {
+        "kty": "EC",
+        "crv": "P-256",
+        "kid": "supa-test-es256-kid",
+        "use": "sig",
+        "alg": "ES256",
+        "x": b64(pub_nums.x),
+        "y": b64(pub_nums.y),
+    }
+    priv_pem = priv_key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+
+    supa_url = "https://exampleproj.supabase.co"
+    monkeypatch.setattr(settings, "SUPABASE_URL", supa_url)
+    monkeypatch.setattr(security, "_fetch_supabase_jwks", lambda force_refresh=False: [jwk_public])
+
+    now = datetime.now(timezone.utc)
+    valid_token = jwt.encode(
+        {
+            "sub": "99999999-8888-7777-6666-555555555555",
+            "aud": "authenticated",
+            "iss": f"{supa_url}/auth/v1",
+            "email": "es256.learner@codyssey.dev",
+            "exp": now + timedelta(hours=1),
+        },
+        priv_pem,
+        algorithm="ES256",
+        headers={"kid": "supa-test-es256-kid"},
+    )
+    claims = security.decode_token_claims(valid_token)
+    assert claims is not None
+    assert claims["sub"] == "99999999-8888-7777-6666-555555555555"
+    assert claims["_provider"] == "supabase"
+
+    # Reject token with wrong issuer
+    wrong_iss_token = jwt.encode(
+        {
+            "sub": "99999999-8888-7777-6666-555555555555",
+            "aud": "authenticated",
+            "iss": "https://evil.supabase.co/auth/v1",
+            "exp": now + timedelta(hours=1),
+        },
+        priv_pem,
+        algorithm="ES256",
+        headers={"kid": "supa-test-es256-kid"},
+    )
+    assert security.decode_token_claims(wrong_iss_token) is None
+
+
 def test_sliding_window_rate_limiter():
     limiter = SlidingWindowRateLimiter()
     assert limiter.check("ip1", limit=2, window_seconds=60.0)[0] is True
