@@ -214,20 +214,20 @@ export function ReverseClassroomInWorldBar({ onOpenFullStudio }: { onOpenFullStu
         bottom: '1rem',
         zIndex: 25,
         width: 'min(420px, calc(100vw - 2rem))',
-        background: 'rgba(17, 27, 29, 0.9)',
-        backdropFilter: 'blur(8px)',
-        border: '1px solid rgba(179, 152, 216, 0.45)',
-        borderRadius: '12px',
-        padding: '0.75rem 0.9rem',
-        color: '#f2efe9',
+        background: 'rgba(255, 250, 244, 0.96)',
+        backdropFilter: 'blur(10px)',
+        border: '2px solid #111111',
+        borderRadius: '16px',
+        padding: '0.85rem 1rem',
+        color: '#111111',
         display: 'flex',
         flexDirection: 'column',
-        gap: '0.55rem',
-        boxShadow: '0 10px 30px rgba(0, 0, 0, 0.35)',
+        gap: '0.6rem',
+        boxShadow: '0 5px 0 #111111, 0 16px 34px rgba(17, 17, 17, 0.22)',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-        <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#b398d8', letterSpacing: '0.03em' }}>
+        <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#a6352e', letterSpacing: '0.04em' }}>
           {session ? `SORA · ${session.topic.toUpperCase()}` : 'SORA · AI STUDENT'}
         </span>
         <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
@@ -238,12 +238,13 @@ export function ReverseClassroomInWorldBar({ onOpenFullStudio }: { onOpenFullStu
               disabled={updatingLang || sending}
               onChange={(e) => void handleLanguageChange(e.currentTarget.value as LanguageMode)}
               style={{
-                padding: '0.22rem 0.35rem',
+                padding: '0.2rem 0.4rem',
+                minHeight: '1.9rem',
                 fontSize: '0.75rem',
-                borderRadius: '6px',
-                border: '1px solid rgba(255,255,255,0.2)',
-                background: 'rgba(12, 18, 20, 0.85)',
-                color: '#f2efe9',
+                borderRadius: '8px',
+                border: '1.5px solid #30251d',
+                background: '#fdf0e4',
+                color: '#111111',
               }}
             >
               <option value="en">EN</option>
@@ -256,7 +257,7 @@ export function ReverseClassroomInWorldBar({ onOpenFullStudio }: { onOpenFullStu
               type="button"
               onClick={() => void speakLine(session, currentLine)}
               title="Hear Sora"
-              style={{ padding: '0.25rem 0.45rem', fontSize: '0.75rem' }}
+              style={{ padding: '0.25rem 0.5rem', minHeight: '1.9rem', fontSize: '0.75rem' }}
             >
               Hear Sora
             </button>
@@ -265,18 +266,18 @@ export function ReverseClassroomInWorldBar({ onOpenFullStudio }: { onOpenFullStu
             type="button"
             onClick={() => setMuted((m) => !m)}
             aria-label={muted ? 'Unmute Sora' : 'Mute Sora'}
-            style={{ padding: '0.25rem 0.4rem' }}
+            style={{ padding: '0.25rem 0.45rem', minHeight: '1.9rem' }}
           >
             {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
           </button>
-          <button type="button" onClick={onOpenFullStudio} style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}>
+          <button type="button" className="action-button" onClick={onOpenFullStudio} style={{ padding: '0.25rem 0.55rem', minHeight: '1.9rem', fontSize: '0.75rem' }}>
             Full Studio
           </button>
         </div>
       </div>
 
-      {loading && <p style={{ margin: 0, fontSize: '0.82rem', color: '#c4d0d2' }}>Connecting to Sora...</p>}
-      {error && <p role="alert" style={{ margin: 0, fontSize: '0.8rem', color: '#f2a29b' }}>{error}</p>}
+      {loading && <p style={{ margin: 0, fontSize: '0.82rem', color: '#5c473a' }}>Connecting to Sora...</p>}
+      {error && <p role="alert" style={{ margin: 0, fontSize: '0.8rem', color: '#a6352e', fontWeight: 600 }}>{error}</p>}
 
       {catalog && catalog.subjects.length > 0 && (
         <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
@@ -294,12 +295,13 @@ export function ReverseClassroomInWorldBar({ onOpenFullStudio }: { onOpenFullStu
             style={{
               flex: 1,
               minWidth: 0,
-              padding: '0.24rem 0.4rem',
+              minHeight: '2rem',
+              padding: '0.24rem 0.45rem',
               fontSize: '0.76rem',
-              borderRadius: '6px',
-              border: '1px solid rgba(255,255,255,0.2)',
-              background: 'rgba(12, 18, 20, 0.85)',
-              color: '#f2efe9',
+              borderRadius: '8px',
+              border: '1.5px solid #30251d',
+              background: '#fdf0e4',
+              color: '#111111',
             }}
           >
             {catalog.subjects.map((s) => (
@@ -314,12 +316,13 @@ export function ReverseClassroomInWorldBar({ onOpenFullStudio }: { onOpenFullStu
             style={{
               flex: 1.3,
               minWidth: 0,
-              padding: '0.24rem 0.4rem',
+              minHeight: '2rem',
+              padding: '0.24rem 0.45rem',
               fontSize: '0.76rem',
-              borderRadius: '6px',
-              border: '1px solid rgba(255,255,255,0.2)',
-              background: 'rgba(12, 18, 20, 0.85)',
-              color: '#f2efe9',
+              borderRadius: '8px',
+              border: '1.5px solid #30251d',
+              background: '#fdf0e4',
+              color: '#111111',
             }}
           >
             {(catalog.subjects.find((s) => s.id === selectedSubject)?.topics ?? []).map((t) => (
@@ -330,7 +333,7 @@ export function ReverseClassroomInWorldBar({ onOpenFullStudio }: { onOpenFullStu
             type="button"
             disabled={loading || sending || !selectedTopic || (session?.subject === selectedSubject && session?.topic === selectedTopic)}
             onClick={() => void startTopicSession(selectedSubject, selectedTopic)}
-            style={{ padding: '0.24rem 0.5rem', fontSize: '0.75rem', whiteSpace: 'nowrap' }}
+            style={{ padding: '0.24rem 0.55rem', minHeight: '2rem', fontSize: '0.75rem', whiteSpace: 'nowrap' }}
           >
             Teach Topic
           </button>
@@ -348,11 +351,12 @@ export function ReverseClassroomInWorldBar({ onOpenFullStudio }: { onOpenFullStu
                 onClick={() => void submitAnswer(ans.text)}
                 style={{
                   fontSize: '0.78rem',
-                  padding: '0.35rem 0.6rem',
-                  borderRadius: '8px',
-                  border: '1px solid rgba(179, 152, 216, 0.5)',
-                  background: 'rgba(87, 74, 110, 0.45)',
-                  color: '#f6f2fa',
+                  minHeight: '2rem',
+                  padding: '0.32rem 0.65rem',
+                  borderRadius: '9px',
+                  border: '1.5px solid #30251d',
+                  background: '#fdf0e4',
+                  color: '#111111',
                   cursor: sending ? 'wait' : 'pointer',
                 }}
               >
@@ -377,15 +381,15 @@ export function ReverseClassroomInWorldBar({ onOpenFullStudio }: { onOpenFullStu
               style={{
                 flex: 1,
                 minWidth: 0,
-                padding: '0.38rem 0.55rem',
-                borderRadius: '8px',
-                border: '1px solid rgba(255,255,255,0.2)',
-                background: 'rgba(12, 18, 20, 0.8)',
-                color: '#f2efe9',
+                padding: '0.42rem 0.62rem',
+                borderRadius: '9px',
+                border: '2px solid #30251d',
+                background: '#ffffff',
+                color: '#111111',
                 fontSize: '0.82rem',
               }}
             />
-            <button type="submit" disabled={sending || !customInput.trim()} style={{ padding: '0.38rem 0.7rem', fontSize: '0.8rem' }}>
+            <button type="submit" className="action-button" disabled={sending || !customInput.trim()} style={{ padding: '0.38rem 0.78rem', minHeight: '2.1rem', fontSize: '0.8rem' }}>
               Send
             </button>
           </form>

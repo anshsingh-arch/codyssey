@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.db.database import db_manager
-from app.seed import seed_dev_data
+from app.seed import migrate_campus_terminology, seed_dev_data
 from app.seed_labs import seed_labs_data
 from app.seed_projects import seed_projects_data
 from app.debugging.store import seed_debugging_challenges
@@ -20,6 +20,7 @@ async def lifespan(app: FastAPI):
     await seed_labs_data(db_manager.db)
     await seed_debugging_challenges(db_manager.db)
     await seed_reverse_classroom_kb(db_manager.db)
+    await migrate_campus_terminology(db_manager.db)
     yield
     await db_manager.disconnect()
 

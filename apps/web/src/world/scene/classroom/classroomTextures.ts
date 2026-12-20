@@ -1,4 +1,26 @@
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
+import {
+  CanvasTexture,
+  ClampToEdgeWrapping,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RepeatWrapping,
+  SRGBColorSpace,
+} from 'three'
+import { getCampusTextureAnisotropy } from '../../config/campusTextures'
+
+function finalizeRoomTexture(canvas: HTMLCanvasElement, repeating: boolean, repeatX = 1, repeatY = 1, srgb = true): CanvasTexture {
+  const tex = new CanvasTexture(canvas)
+  if (srgb) tex.colorSpace = SRGBColorSpace
+  tex.wrapS = repeating ? RepeatWrapping : ClampToEdgeWrapping
+  tex.wrapT = repeating ? RepeatWrapping : ClampToEdgeWrapping
+  if (repeating) tex.repeat.set(repeatX, repeatY)
+  tex.generateMipmaps = true
+  tex.minFilter = LinearMipmapLinearFilter
+  tex.magFilter = LinearFilter
+  tex.anisotropy = getCampusTextureAnisotropy()
+  tex.needsUpdate = true
+  return tex
+}
 
 function makeCanvas(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D | null] {
   const canvas = document.createElement('canvas')
@@ -51,13 +73,7 @@ export function createWoodTexture(
       }
     }
   }
-  const tex = new CanvasTexture(canvas)
-  tex.colorSpace = SRGBColorSpace
-  tex.wrapS = RepeatWrapping
-  tex.wrapT = RepeatWrapping
-  tex.repeat.set(repeatX, repeatY)
-  tex.needsUpdate = true
-  return tex
+  return finalizeRoomTexture(canvas, true, repeatX, repeatY, true)
 }
 
 export type RoomBoardVariant = 'learn' | 'practice' | 'teach' | 'compete'
@@ -316,10 +332,7 @@ export function createRoomBoardTexture(variant: RoomBoardVariant = 'learn', cust
       })
     }
   }
-  const tex = new CanvasTexture(canvas)
-  tex.colorSpace = SRGBColorSpace
-  tex.needsUpdate = true
-  return tex
+  return finalizeRoomTexture(canvas, false, 1, 1, true)
 }
 
 export function createSmartboardTexture(): CanvasTexture {
@@ -368,10 +381,7 @@ export function createClockTexture(): CanvasTexture {
     ctx.arc(128, 128, 7, 0, Math.PI * 2)
     ctx.fill()
   }
-  const tex = new CanvasTexture(canvas)
-  tex.colorSpace = SRGBColorSpace
-  tex.needsUpdate = true
-  return tex
+  return finalizeRoomTexture(canvas, false, 1, 1, true)
 }
 
 export function createPosterTexture(title: string, subtitle: string, accent: string, variant: 'complexity' | 'architecture' | 'campus'): CanvasTexture {
@@ -462,10 +472,7 @@ export function createPosterTexture(title: string, subtitle: string, accent: str
     ctx.font = '500 13px Segoe UI, sans-serif'
     ctx.fillText('CODYSSEY UNIVERSITY · COMPUTING DEPT.', 28, 472)
   }
-  const tex = new CanvasTexture(canvas)
-  tex.colorSpace = SRGBColorSpace
-  tex.needsUpdate = true
-  return tex
+  return finalizeRoomTexture(canvas, false, 1, 1, true)
 }
 
 export function createSignageTexture(code: string, title: string): CanvasTexture {
@@ -486,10 +493,7 @@ export function createSignageTexture(code: string, title: string): CanvasTexture
     ctx.font = '500 22px Segoe UI, sans-serif'
     ctx.fillText(title, 42, 110)
   }
-  const tex = new CanvasTexture(canvas)
-  tex.colorSpace = SRGBColorSpace
-  tex.needsUpdate = true
-  return tex
+  return finalizeRoomTexture(canvas, false, 1, 1, true)
 }
 
 export function createContactShadowTexture(): CanvasTexture {
@@ -502,7 +506,5 @@ export function createContactShadowTexture(): CanvasTexture {
     ctx.fillStyle = grad
     ctx.fillRect(0, 0, 128, 128)
   }
-  const tex = new CanvasTexture(canvas)
-  tex.needsUpdate = true
-  return tex
+  return finalizeRoomTexture(canvas, false, 1, 1, false)
 }

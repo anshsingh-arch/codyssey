@@ -69,12 +69,12 @@ const TRACKS = [
 const JOURNEY_STEPS = [
   {
     num: '01',
-    stage: 'OUR CLASSROOM',
-    title: 'Step into our 3D virtual classroom.',
-    body: 'Meet your cohort in a real 3D campus. Walk into the live classroom, see concepts explained on the board, and learn together instead of studying alone.',
+    stage: 'TEMPLE CLASSROOM',
+    title: 'Step into our 3D Temple Classroom.',
+    body: 'Meet your cohort in a real 3D campus. Walk into Temple Classroom, see concepts explained on the board, and learn together instead of studying alone.',
     pill: 'Live 3D campus · mentor-led',
     image: '/roadmap/world-1-classroom.jpg',
-    imageAlt: 'World 1 Learn: AI Classroom',
+    imageAlt: 'World 1 Learn: Temple Classroom',
     align: 'left' as const,
   },
   {
@@ -376,10 +376,10 @@ export function TrackAndJourney() {
               <span>YOUR LEARNING JOURNEY</span>
             </div>
             <h2 className="font-display mt-5 text-3xl sm:text-5xl font-bold tracking-tight leading-[1.12] text-[#111]">
-              From our classroom to live code battles.
+              From Temple Classroom to live code battles.
             </h2>
             <p className="mt-4 text-base sm:text-lg text-[#111]/70">
-              Follow the flight path across four hands-on stages: Classroom, Virtual Labs, Reverse
+              Follow the flight path across four hands-on stages: Temple Classroom, Virtual Labs, Reverse
               Classroom, and Code Battle.
             </p>
           </Reveal>

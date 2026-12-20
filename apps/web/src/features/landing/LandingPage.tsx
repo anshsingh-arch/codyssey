@@ -109,7 +109,7 @@ export default function LandingPage() {
             },
           ]}
           crew={[
-            { kind: 'yeti', letter: 0, seat: 'front', offset: -0.32, name: 'Astra', says: 'Meet me on Knowledge Plaza!' },
+            { kind: 'yeti', letter: 0, seat: 'front', offset: -0.32, name: 'Astra', says: 'Meet me on Knowledge Campus!' },
             { kind: 'bird', letter: 1, seat: 'top', offset: 0.02, name: 'Pip', says: 'Temple Classroom is open!' },
             { kind: 'mushroom', letter: 2, seat: 'front', offset: 0.12, scale: 0.95, name: 'Morel', says: 'Python + MERN Labs ready!' },
             { kind: 'kid', letter: 4, seat: 'top', offset: -0.05, name: 'Juno', says: 'Code Battle starts now!' },
@@ -122,7 +122,7 @@ export default function LandingPage() {
             {
               title: '3D Campus',
               links: [
-                { label: 'Knowledge Plaza', href: '/campus' },
+                { label: 'Knowledge Campus', href: '/campus' },
                 { label: 'Temple Classroom', href: '/classroom' },
                 { label: 'Coding Labs', href: '/labs' },
                 { label: 'Reverse Classroom', href: '/reverse-classroom' },

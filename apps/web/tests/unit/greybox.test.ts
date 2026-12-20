@@ -2,60 +2,29 @@ import { OrthographicCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { inspectionProjection } from '../../src/world/camera/inspectionViews'
 import { campus, pathPoints } from '../../src/world/config/campus'
-import { riverCenterAt } from '../../src/world/config/river'
+import { ISLAND_WALK_RADIUS } from '../../src/world/config/storybookPalette'
 import type { Point3 } from '../../src/world/config/types'
-import { bridgeDeckHeight, bridgeProfile, ribbonVertices } from '../../src/world/terrain/routeProfile'
 import { terrainHeightAt } from '../../src/world/terrain/terrainProfile'
 
-describe('greybox route geometry', () => {
-  it('keeps primary and secondary path ribbons clear of the channel and terrain rises', () => {
-    for (const connection of campus.connections.filter(({ bridge }) => !bridge)) {
+describe('storybook floating island route geometry', () => {
+  it('keeps all primary pathway centerlines safely on the floating island meadow', () => {
+    for (const connection of campus.connections) {
       const points = pathPoints(connection)
-      const vertices = ribbonVertices(points, connection.width, 0.055)
-      for (let start = 0; start + 11 < vertices.length; start += 6) {
-        for (const edge of [0, 3]) {
-          const x = vertices[start + edge]!
-          const z = vertices[start + edge + 2]!
-          const dx = vertices[start + edge + 6]! - x
-          const dz = vertices[start + edge + 8]! - z
-          for (let step = 0; step <= 20; step++) {
-            const height = terrainHeightAt(x + dx * step / 20, z + dz * step / 20)
-            const route = `${connection.from} → ${connection.to}`
-            expect(height, route).toBeGreaterThan(-0.065)
-            expect(height, route).toBeLessThan(0.055)
-          }
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1]!
+        const b = points[i]!
+        for (let step = 0; step <= 20; step++) {
+          const x = a[0] + ((b[0] - a[0]) * step) / 20
+          const z = a[2] + ((b[2] - a[2]) * step) / 20
+          expect(Math.hypot(x, z), `${connection.from} → ${connection.to}`).toBeLessThan(ISLAND_WALK_RADIUS)
+          expect(terrainHeightAt(x, z)).toBe(0)
         }
       }
     }
     expect(campus.plaza.radius - campus.plaza.coreRadius).toBeGreaterThan(5)
   })
 
-  it('aligns ramps to the route graph and keeps both bridge decks above the river', () => {
-    for (const bridge of Object.values(campus.bridges)) {
-      const path = campus.connections.find(({ bridge: id }) => id === bridge.id)
-      expect(path).toBeDefined()
-      const [south, north] = pathPoints(path!)
-      const [x, y, z] = bridge.center
-      const profile = bridgeProfile(bridge)
-      expect(south).toEqual([x, y, z + bridge.length / 2])
-      expect(north).toEqual([x, y, z - bridge.length / 2])
-      expect(z).toBeCloseTo(riverCenterAt(x))
-      expect(bridgeDeckHeight(bridge, bridge.length / 2)).toBeCloseTo(0)
-      expect(profile[1]?.[1]).toBeCloseTo(bridge.rise)
-      expect(bridge.rise / ((bridge.length - bridge.deckLength) / 2)).toBeLessThan(0.08)
-      expect(bridge.rise - campus.river.waterY).toBeGreaterThan(1)
-      expect(bridge.width - 2 * 0.34).toBeGreaterThan(3.5)
-      const southApproach = campus.connections.find(({ to }) => to === path!.from)!
-      const northApproach = campus.connections.find(({ from }) => from === path!.to)!
-      expect(pathPoints(southApproach).at(-2)?.[0]).toBe(x)
-      expect(pathPoints(northApproach)[1]?.[0]).toBe(x)
-      for (const [endX, , endZ] of [south!, north!]) {
-        expect(terrainHeightAt(endX, endZ)).toBeCloseTo(0, 2)
-      }
-    }
-  })
-
-  it('keeps arrival ramps under 8% and inside their facing approach', () => {
+  it('keeps district arrival approaches under 8% slope and aligned with building entrances', () => {
     for (const district of campus.districts) {
       const [x, y, z] = district.entrance
       const [a, ground, b] = district.interaction.center
@@ -67,16 +36,16 @@ describe('greybox route geometry', () => {
     }
   })
 
-  it('frames the Torii, Core and temple from the initial desktop and portrait cameras', () => {
+  it('frames the Gate, Knowledge Campus Center, and Temple Classroom from overview desktop and portrait cameras', () => {
     const temple = campus.districts.find(({ id }) => id === 'learn')!
     const highlights: Point3[] = [
       campus.spawn.position,
       [campus.gate.position[0], campus.gate.height, campus.gate.position[2]],
-      [campus.plaza.position[0], 5, campus.plaza.position[2]],
-      [temple.position[0], 13, temple.position[2]],
+      [campus.plaza.position[0], 3.5, campus.plaza.position[2]],
+      [temple.position[0], 6.5, temple.position[2]],
     ]
     for (const aspect of [1374 / 650, 365 / 580]) {
-      const view = inspectionProjection('spawn', aspect)
+      const view = inspectionProjection('overview', aspect)
       const halfHeight = view.verticalSpan / 2
       const halfWidth = halfHeight * aspect
       const camera = new OrthographicCamera(-halfWidth, halfWidth, halfHeight, -halfHeight, 0.1, 500)

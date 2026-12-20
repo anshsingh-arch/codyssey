@@ -1,5 +1,6 @@
 TOPIC = {
-    "id": "python-lists", "version": 1, "module": "Python Fundamentals",
+    "id": "python-lists", "version": 1, "module": "Temple Classroom · Python Fundamentals",
+    "campus": "Knowledge Campus", "district": "Temple Classroom",
     "title": "Lists, indexing and iteration", "difficulty": "beginner", "prerequisites": [],
     "description": "Read values in order and reason about loop boundaries.",
     "objectives": ["Read lists by index", "Distinguish length from the last index", "Trace iteration safely"],

@@ -47,7 +47,7 @@ const FLIGHT_STAGES = [
     stage: 'STAGE 04',
     title: 'Coding Battle',
     description:
-      'Go head to head on unseen problems. Server-verified wins climb the Knowledge Plaza.',
+      'Go head to head on unseen problems. Server-verified wins climb the Knowledge Campus leaderboard.',
     Icon: Zap,
     href: '#how-it-works',
     signature: false,

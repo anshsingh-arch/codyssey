@@ -3,8 +3,7 @@ import type { AssetId } from '../assets/types'
 export type Point3 = readonly [x: number, y: number, z: number]
 export type DistrictId = 'learn' | 'practice' | 'teach' | 'compete'
 export type BridgeId = 'west-bridge' | 'east-bridge'
-export type CampusNodeId = DistrictId | 'spawn' | 'gate' | 'plaza' | 'west-south' | 'west-north'
-  | 'east-south' | 'east-north' | 'west-garden' | 'east-garden'
+export type CampusNodeId = DistrictId | 'spawn' | 'gate' | 'plaza' | 'astra'
 
 export interface District {
   id: DistrictId
@@ -52,7 +51,7 @@ export interface CampusConfig {
   gate: { position: Point3; opening: number; height: number; courtyard: LandscapeZone; assetId: AssetId }
   plaza: { position: Point3; radius: number; coreRadius: number; rise: number; coreAssetId: AssetId }
   river: { centerZ: number; waterY: number; floorY: number; halfWidth: number; bankRun: number }
-  bridges: Readonly<Record<BridgeId, Bridge>>
+  bridges: Readonly<Partial<Record<BridgeId, Bridge>>>
   gardens: readonly LandscapeZone[]
   expansion: readonly LandscapeZone[]
   ridge: readonly { position: Point3; dimensions: Point3; rotationY: number }[]

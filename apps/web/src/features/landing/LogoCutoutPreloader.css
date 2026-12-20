@@ -1,0 +1,194 @@
+.codyssey-preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  overflow: hidden;
+  user-select: none;
+  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.codyssey-preloader-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.codyssey-preloader-curtain {
+  position: absolute;
+  background-color: var(--bg-peach, #f7e2d4);
+  will-change: transform;
+}
+
+.codyssey-preloader-curtain-top {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 50.5%;
+  transform-origin: top center;
+}
+
+.codyssey-preloader-curtain-bottom {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 50.5%;
+  transform-origin: bottom center;
+}
+
+.codyssey-preloader-curtain-left {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 50.5%;
+  transform-origin: left center;
+}
+
+.codyssey-preloader-curtain-right {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 50.5%;
+  transform-origin: right center;
+}
+
+.codyssey-preloader-frame {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(48, 37, 29, 0.4);
+  transform-origin: center center;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.codyssey-preloader-solid {
+  position: absolute;
+  inset: 0;
+  background-color: var(--bg-peach, #f7e2d4);
+}
+
+.codyssey-preloader-center {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.codyssey-preloader-monogram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform, opacity;
+  animation: codysseyMarkIn 400ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes codysseyMarkIn {
+  from {
+    opacity: 0.25;
+    transform: translate3d(0, 8px, 0) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.codyssey-preloader-logo-svg {
+  width: 64px;
+  height: 64px;
+}
+
+@media (min-width: 640px) {
+  .codyssey-preloader-logo-svg {
+    width: 72px;
+    height: 72px;
+  }
+}
+
+.codyssey-preloader-lockup {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  will-change: transform, opacity;
+  animation: codysseyLockupIn 420ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
+}
+
+@keyframes codysseyLockupIn {
+  from {
+    opacity: 0.2;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.codyssey-preloader-wordmark {
+  font-family: "Space Grotesk", "Inter", system-ui, sans-serif;
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #111111;
+}
+
+.codyssey-preloader-subtitle {
+  margin-top: 4px;
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  color: rgba(90, 70, 56, 0.82);
+}
+
+.codyssey-preloader-track {
+  margin-top: 12px;
+  display: block;
+  height: 2.5px;
+  width: 96px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(48, 37, 29, 0.14);
+}
+
+.codyssey-preloader-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff5a5f 0%, #f6a21a 55%, #ffc96d 100%);
+  transform-origin: left center;
+  animation: codysseyBarSweep 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes codysseyBarSweep {
+  from {
+    transform: scaleX(0.18);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.codyssey-preloader-bar-waiting {
+  animation:
+    codysseyBarSweep 460ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    codysseyPreloaderPulse 1.15s cubic-bezier(0.4, 0, 0.2, 1) 460ms infinite;
+}
+
+@keyframes codysseyPreloaderPulse {
+  0% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.72;
+  }
+}

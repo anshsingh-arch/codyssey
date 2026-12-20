@@ -1,12 +1,37 @@
 import { campus } from '../config/campus'
-import type { DistrictId, Point3 } from '../config/types'
+import { campusBenches } from '../config/landscape'
+import { ASTRA_CENTER, ASTRA_TOWER_RADIUS } from '../config/storybookPalette'
+import type { District, DistrictId, Point3 } from '../config/types'
+
+const BUILDING_PROXIMITY_MARGIN = 3.8
+const ASTRA_MENTOR_PROXIMITY = 5.2
+const ASTRA_TOWER_PROXIMITY_MARGIN = 3.8
+
+/** Shortest horizontal distance from (x, z) to the outer wall/radius of a campus building. */
+function distanceToDistrictPerimeter(x: number, z: number, district: District): number {
+  const dx = x - district.position[0]
+  const dz = z - district.position[2]
+  if (district.id === 'compete') {
+    const stadiumRadius = district.dimensions[0] / 2 + 0.55
+    return Math.max(0, Math.hypot(dx, dz) - stadiumRadius)
+  }
+  const sin = Math.sin(district.rotationY)
+  const cos = Math.cos(district.rotationY)
+  const localX = dx * cos - dz * sin
+  const localZ = dx * sin + dz * cos
+  const halfW = district.dimensions[0] / 2
+  const halfD = district.dimensions[2] / 2
+  const ox = Math.max(0, Math.abs(localX) - halfW)
+  const oz = Math.max(0, Math.abs(localZ) - halfD)
+  return Math.hypot(ox, oz)
+}
 
 export type SceneId = 'campus' | DistrictId
 export type StationId = 'guide' | 'mentor' | 'teacher' | 'lab' | 'student' | 'host'
 
 const rooms = {
-  learn: { name: 'Classroom', npc: 'Sensei', station: 'teacher', role: 'Teacher', accent: '#dfb761' },
-  practice: { name: 'Labs', npc: 'Kaito', station: 'lab', role: 'Lab assistant', accent: '#59c7ca' },
+  learn: { name: 'Temple Classroom', npc: 'Sensei', station: 'teacher', role: 'Teacher', accent: '#dfb761' },
+  practice: { name: 'Coding Labs', npc: 'Kaito', station: 'lab', role: 'Lab assistant', accent: '#59c7ca' },
   teach: { name: 'Reverse Classroom', npc: 'Sora', station: 'student', role: 'Student', accent: '#b398d8' },
   compete: { name: 'Coding & Debugging Arena', npc: 'Ren', station: 'host', role: 'Arena host', accent: '#eba65c' },
 } as const
@@ -21,7 +46,7 @@ export type Action =
   | { id: 'entry'; district: DistrictId; label: string }
   | { id: 'exit'; label: string }
   | { id: 'talk'; station: StationId; label: string }
-  | { id: 'sit'; seat: Point3; label: string }
+  | { id: 'sit'; seat: Point3; yaw?: number; benchId?: string; label: string }
 
 const DESK_ROWS = [-3, 0, 3, 6] as const
 const DESK_SIDES = [-5.2, 5.2] as const
@@ -51,16 +76,49 @@ export function actionPoint(action: Action): Point3 {
 export function nearbyAction(scene: SceneId, [x, , z]: Point3): Action | undefined {
   const distance = ([px, , pz]: Point3) => Math.hypot(x - px, z - pz)
   if (scene === 'campus') {
-    const entries = campus.districts
-      .filter(({ interaction }) => distance(interaction.center) <= interaction.radius)
-      .sort((a, b) => distance(a.interaction.center) - distance(b.interaction.center))
-    const district = entries[0]
-    if (district) return { id: 'entry', district: district.id, label: `Enter ${district.name}` }
-    if (distance(campus.spawn.mentor) <= 2.9) return { id: 'talk', station: 'mentor', label: 'Talk to Mentor' }
-    if (distance(campus.spawn.guide) <= 2.7) return { id: 'talk', station: 'guide', label: 'Talk to Hikari' }
+    // Omni-directional proximity around EVERY building perimeter AND around Astra AI / Observatory
+    const nearbyBuildings = campus.districts
+      .map((district) => {
+        const wallDist = distanceToDistrictPerimeter(x, z, district)
+        const approachDist = distance(district.interaction.center)
+        const within = wallDist <= BUILDING_PROXIMITY_MARGIN || approachDist <= district.interaction.radius + 1.2
+        return { district, score: Math.min(wallDist, approachDist), within }
+      })
+      .filter((entry) => entry.within)
+      .sort((a, b) => a.score - b.score)
+
+    const mentorDist = distance(campus.spawn.mentor)
+    const towerEdgeDist = Math.max(0, Math.hypot(x - ASTRA_CENTER[0], z - ASTRA_CENTER[2]) - ASTRA_TOWER_RADIUS)
+    const nearAstra = mentorDist <= ASTRA_MENTOR_PROXIMITY || towerEdgeDist <= ASTRA_TOWER_PROXIMITY_MARGIN
+    const astraScore = Math.min(mentorDist * 0.72, towerEdgeDist)
+
+    const closestBuilding = nearbyBuildings[0]
+    if (nearAstra && (!closestBuilding || astraScore <= closestBuilding.score)) {
+      return { id: 'talk', station: 'mentor', label: 'Talk to Mentor' }
+    }
+    if (closestBuilding) {
+      return {
+        id: 'entry',
+        district: closestBuilding.district.id,
+        label: `Enter ${closestBuilding.district.name}`,
+      }
+    }
+    if (distance(campus.spawn.guide) <= 3.6) return { id: 'talk', station: 'guide', label: 'Talk to Hikari' }
+    let bestBench: (typeof campusBenches)[number] | undefined
+    let bestBenchDist = 2.4
+    for (const bench of campusBenches) {
+      const d = distance(bench.at)
+      if (d <= bestBenchDist) {
+        bestBenchDist = d
+        bestBench = bench
+      }
+    }
+    if (bestBench) {
+      return { id: 'sit', seat: bestBench.seat, yaw: bestBench.sitYaw, benchId: bestBench.id, label: 'Sit on bench' }
+    }
   } else {
-    if (distance(roomExit) <= 2) return { id: 'exit', label: 'Return to campus' }
-    if (Math.min(distance(roomStation), distance(roomNpc)) <= 2.7) {
+    if (distance(roomExit) <= 2.4) return { id: 'exit', label: 'Return to campus' }
+    if (Math.min(distance(roomStation), distance(roomNpc)) <= 3.2) {
       return { id: 'talk', station: rooms[scene].station, label: `Talk to ${rooms[scene].npc}` }
     }
     let bestSeat: Point3 | undefined
@@ -101,10 +159,10 @@ export function roomCeiling(x: number, z: number) {
 
 export const objectives = [
   { id: 'guide', label: 'Meet Hikari', target: 'campus' },
-  { id: 'plaza', label: 'Visit Knowledge Plaza', target: 'campus' },
-  { id: 'learn', label: 'Enter Classroom', target: 'learn' },
+  { id: 'plaza', label: 'Visit Knowledge Campus Center', target: 'campus' },
+  { id: 'learn', label: 'Enter Temple Classroom', target: 'learn' },
   { id: 'teacher', label: 'Talk to Sensei', target: 'learn' },
-  { id: 'practice', label: 'Visit Labs', target: 'practice' },
+  { id: 'practice', label: 'Visit Coding Labs', target: 'practice' },
   { id: 'student', label: 'Enter Reverse Classroom', target: 'teach' },
   { id: 'compete', label: 'Visit Coding & Debugging Arena', target: 'compete' },
 ] as const

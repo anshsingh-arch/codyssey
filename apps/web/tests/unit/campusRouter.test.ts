@@ -60,13 +60,18 @@ describe('campusRouter', () => {
     })
   })
 
-  it('parses Reverse Classroom, Classroom, Arena, and Profile routes', () => {
+  it('parses Reverse Classroom, Temple Classroom, Arena, and Profile routes', () => {
     expect(parseCampusRoute('/reverse-classroom/rc_123')).toMatchObject({
       scene: 'teach',
       activity: 'student',
       rcSessionId: 'rc_123',
     })
     expect(parseCampusRoute('/classroom/progress')).toMatchObject({
+      scene: 'learn',
+      activity: 'teacher',
+      classroomTab: 'progress',
+    })
+    expect(parseCampusRoute('/temple-classroom/progress')).toMatchObject({
       scene: 'learn',
       activity: 'teacher',
       classroomTab: 'progress',

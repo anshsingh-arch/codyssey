@@ -15,7 +15,7 @@ def test_dashboard_and_problems():
         dash = client.get("/api/v1/progress/dashboard")
         assert dash.status_code == 200
         data = dash.json()
-        assert data["student_name"] == "Aarav Sharma"
+        assert data["student_name"] == "Ansh Singh"
         assert len(data["lab_categories"]) == 8
         assert data["stats"]["total_problems"] >= 8
 

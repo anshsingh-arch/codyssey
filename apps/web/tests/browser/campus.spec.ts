@@ -82,7 +82,7 @@ test('renders each district and both bridge inspection views', async ({ page }, 
   await page.getByRole('button', { name: 'Inspect campus' }).click()
   const camera = page.getByLabel('Camera target')
   const canvas = page.locator('canvas')
-  for (const target of ['plaza', 'west-bridge', 'east-bridge', 'learn', 'practice', 'teach', 'compete']) {
+  for (const target of ['plaza', 'astra', 'learn', 'practice', 'teach', 'compete']) {
     const previous = await canvas.screenshot()
     await camera.selectOption(target)
     await expect.poll(async () => (await canvas.screenshot()).equals(previous)).toBe(false)

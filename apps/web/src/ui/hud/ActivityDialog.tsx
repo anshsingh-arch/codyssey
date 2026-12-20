@@ -10,8 +10,8 @@ const ReverseClassroomPanel = lazy(() => import('../../features/edu/components/R
 const ArenaBattlePanel = lazy(() => import('../../features/edu/components/ArenaBattlePanel'))
 
 const profiles = {
-  guide: ['Hikari', 'Cross the Torii to reach Knowledge Plaza. From there, the bridges lead to the Classroom and Labs. The Reverse Classroom and Coding & Debugging Arena are on the south bank.'],
-  teacher: ['Sensei', 'Welcome to the Classroom. Explore Python concepts or review your learning progress and CS/AI tracks.'],
+  guide: ['Hikari', 'Step through Campus Gate into Knowledge Campus. From the central National Flag monument, every stone path leads to Temple Classroom, Reverse Classroom, Coding Labs, Coding Battle, and Astra Observatory.'],
+  teacher: ['Sensei', 'Welcome to Temple Classroom. Explore Python concepts or review your learning progress and CS/AI tracks.'],
   lab: ['Kaito', 'Welcome to the Labs. Pick a Backend, Frontend, Database, Full-Stack, or Python coding lab.'],
   student: ['Sora', 'Welcome to the Reverse Classroom. Teach Kabir a topic by voice or text—he will ask follow-up doubts and evaluate your session at the end.'],
   host: ['Ren', 'Welcome to the Coding & Debugging Arena. Take on AI Debugging Duels or DSA Coding Arena challenges.'],
@@ -38,13 +38,12 @@ export function ActivityDialog({
         aria-labelledby="activity-speaker"
         className="activity-dialog"
         style={{
-          background: 'rgba(9, 14, 26, 0.92)',
-          backdropFilter: 'blur(16px)',
-          border: '1px solid rgba(56, 189, 248, 0.32)',
-          color: '#e2e8f0',
-          borderRadius: '16px',
+          background: '#fffaf4',
+          border: '2.5px solid #111111',
+          color: '#111111',
+          borderRadius: '18px',
           padding: '18px 20px',
-          boxShadow: '0 24px 60px rgba(0, 0, 0, 0.55)',
+          boxShadow: '0 8px 0 #111111, 0 24px 60px rgba(17, 17, 17, 0.34)',
         }}
         onCancel={(event) => { event.preventDefault(); onClose() }}
       >

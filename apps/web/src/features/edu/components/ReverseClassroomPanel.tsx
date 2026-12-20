@@ -787,7 +787,7 @@ export default function ReverseClassroomPanel() {
         </div>
 
         <button type="submit" className="edu-btn-primary" disabled={creating}>
-          <Play size={14} /> {creating ? 'Preparing AI Student…' : 'Enter Classroom with Kabir'}
+          <Play size={14} /> {creating ? 'Preparing AI Student…' : 'Enter Reverse Classroom with Kabir'}
         </button>
       </form>
 

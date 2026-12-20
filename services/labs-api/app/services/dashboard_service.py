@@ -179,9 +179,9 @@ async def get_dashboard_data(db: Any, user: Dict[str, Any]) -> DashboardResponse
         LabCategorySummary(
             id="cat_cs",
             slug="cs",
-            name="Computer Science Labs",
+            name="Temple Classroom · CS Tracks",
             tagline="OS, Networks, DSA & DBMS sims",
-            description="Interactive visual simulations for CPU scheduling, sorting algorithms, memory allocation, and packet flow.",
+            description="Interactive visual simulations for CPU scheduling, sorting algorithms, memory allocation, and packet flow inside Temple Classroom.",
             accent_color="#8b5cf6",
             total_modules=8,
             completed_modules=1,
@@ -191,9 +191,9 @@ async def get_dashboard_data(db: Any, user: Dict[str, Any]) -> DashboardResponse
         LabCategorySummary(
             id="cat_aiml",
             slug="aiml",
-            name="AI/ML Labs",
+            name="Temple Classroom · AI/ML",
             tagline="NumPy, Pandas, Neural Nets",
-            description="Notebook-style interactive labs for data pipelines, model training, NLP, and computer vision.",
+            description="Notebook-style interactive labs for data pipelines, model training, NLP, and computer vision inside Temple Classroom.",
             accent_color="#14b8a6",
             total_modules=9,
             completed_modules=0,

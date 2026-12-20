@@ -26,13 +26,13 @@ _REDIS_LAB_STORE: Dict[str, str] = {
 # Sample MongoDB-style collections for MongoDB lab
 _MONGO_LAB_COLLECTIONS: Dict[str, List[Dict[str, Any]]] = {
     "students": [
-        {"_id": "s1", "name": "Aarav", "track": "Full-Stack", "xp": 890, "level": 4},
+        {"_id": "s1", "name": "Ansh", "track": "Full-Stack", "xp": 890, "level": 4},
         {"_id": "s2", "name": "Maya", "track": "AI/ML", "xp": 1420, "level": 6},
         {"_id": "s3", "name": "Liam", "track": "Systems", "xp": 1150, "level": 5},
         {"_id": "s4", "name": "Zara", "track": "Full-Stack", "xp": 640, "level": 3},
     ],
     "submissions": [
-        {"_id": "sub1", "student": "Aarav", "problem": "Two Sum", "verdict": "Accepted", "ms": 28},
+        {"_id": "sub1", "student": "Ansh", "problem": "Two Sum", "verdict": "Accepted", "ms": 28},
         {"_id": "sub2", "student": "Maya", "problem": "Coin Change", "verdict": "Accepted", "ms": 42},
         {"_id": "sub3", "student": "Zara", "problem": "Two Sum", "verdict": "Wrong Answer", "ms": 31},
     ],
@@ -63,7 +63,7 @@ def _create_sample_sqlite() -> sqlite3.Connection:
             progress_pct INTEGER
         );
         INSERT INTO students VALUES
-            (1, 'Aarav Sharma', 'Full-Stack', 890, 4),
+            (1, 'Ansh Singh', 'Full-Stack', 890, 4),
             (2, 'Maya Lin', 'AI/ML', 1420, 6),
             (3, 'Liam Kowalski', 'Systems', 1150, 5),
             (4, 'Zara Patel', 'Full-Stack', 640, 3);

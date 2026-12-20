@@ -6,6 +6,8 @@ import { useCampusStore } from '../../state/useCampusStore'
 
 interface MentorNpcProps {
   at: Point3
+  targetAt?: Point3
+  speakingOverride?: boolean
   defaultYaw?: number
   playerPosRef?: MutableRefObject<Point3>
   reduced?: boolean
@@ -17,7 +19,14 @@ function shortestAngleDiff(current: number, target: number): number {
   return diff - Math.PI
 }
 
-export function MentorNpc({ at, defaultYaw = 0.45, playerPosRef, reduced = false }: MentorNpcProps) {
+export function MentorNpc({
+  at,
+  targetAt,
+  speakingOverride = false,
+  defaultYaw = 0.45,
+  playerPosRef,
+  reduced = false,
+}: MentorNpcProps) {
   const rootRef = useRef<Group>(null)
   const torsoRef = useRef<Group>(null)
   const headRef = useRef<Group>(null)
@@ -29,30 +38,57 @@ export function MentorNpc({ at, defaultYaw = 0.45, playerPosRef, reduced = false
   const coreRef = useRef<Mesh>(null)
   const haloRef = useRef<Mesh>(null)
   const currentYaw = useRef(defaultYaw)
+  const currentPos = useRef<[number, number, number]>([at[0], at[1], at[2]])
 
   useFrame(({ clock }, delta) => {
+    const dt = Math.min(delta, 0.05)
     const t = clock.elapsedTime
+    const dest = targetAt ?? at
 
-    // Smoothly face player when within 7.5 units, otherwise return to defaultYaw
+    // Smoothly glide/walk toward targetAt (e.g. arriving at the center monument when user sits on a center bench!)
+    let movingNow = false
     if (rootRef.current) {
+      const dxMove = dest[0] - currentPos.current[0]
+      const dyMove = dest[1] - currentPos.current[1]
+      const dzMove = dest[2] - currentPos.current[2]
+      const moveDist = Math.hypot(dxMove, dzMove)
+      if (moveDist > 0.06) {
+        movingNow = true
+        const alpha = reduced ? 1 : 1 - Math.exp(-6.2 * dt)
+        currentPos.current[0] += dxMove * alpha
+        currentPos.current[1] += dyMove * alpha
+        currentPos.current[2] += dzMove * alpha
+      } else {
+        currentPos.current[0] = dest[0]
+        currentPos.current[1] = dest[1]
+        currentPos.current[2] = dest[2]
+      }
+      rootRef.current.position.set(
+        currentPos.current[0],
+        currentPos.current[1] + (movingNow && !reduced ? Math.abs(Math.sin(t * 9.5)) * 0.045 : 0),
+        currentPos.current[2],
+      )
+
       let targetYaw = defaultYaw
-      if (playerPosRef) {
+      if (movingNow) {
+        targetYaw = Math.atan2(dxMove, dzMove)
+      } else if (playerPosRef) {
         const [px, , pz] = playerPosRef.current
-        const dx = px - at[0]
-        const dz = pz - at[2]
+        const dx = px - currentPos.current[0]
+        const dz = pz - currentPos.current[2]
         const dist = Math.hypot(dx, dz)
-        if (dist > 0.25 && dist < 7.5) {
+        if (dist > 0.25 && dist < 8.5) {
           targetYaw = Math.atan2(dx, dz)
         }
       }
-      const step = Math.min(1, delta * 5.5)
+      const step = Math.min(1, dt * 6.5)
       currentYaw.current += shortestAngleDiff(currentYaw.current, targetYaw) * step
       rootRef.current.rotation.y = currentYaw.current
     }
 
     if (reduced) return
 
-    const speaking = useCampusStore.getState().mentorSpeaking
+    const speaking = speakingOverride || useCampusStore.getState().mentorSpeaking
 
     // Subtle breathing
     if (torsoRef.current) {
@@ -102,9 +138,9 @@ export function MentorNpc({ at, defaultYaw = 0.45, playerPosRef, reduced = false
   return (
     <group ref={rootRef} name="AI Mentor Astra" position={[...at]} rotation-y={defaultYaw}>
       {/* Subtle ground presence ring */}
-      <mesh position={[0, 0.015, 0]} rotation-x={-Math.PI / 2}>
+      <mesh position={[0, 0.02, 0]} rotation-x={-Math.PI / 2}>
         <ringGeometry args={[0.42, 0.56, 32]} />
-        <meshBasicMaterial color="#38bdf8" transparent opacity={0.45} />
+        <meshBasicMaterial color="#38bdf8" transparent opacity={0.45} depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
       </mesh>
 
       {/* Legs & boots (grounded at y = 0) */}

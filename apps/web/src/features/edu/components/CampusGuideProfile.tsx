@@ -72,7 +72,7 @@ export default function CampusGuideProfile() {
           <p className="edu-muted">
             Navigate the 4 campus buildings to access Reverse Classroom (AI Student Kabir),
             Interactive Coding Labs (Backend, Frontend, Database, Full-Stack),
-            Classroom (Python &amp; CS/AI Tracks), and Coding &amp; Debugging Arena (DSA &amp; AI Debugging).
+            Temple Classroom (Python &amp; CS/AI Tracks), and Coding &amp; Debugging Arena (DSA &amp; AI Debugging).
           </p>
         </div>
       </div>

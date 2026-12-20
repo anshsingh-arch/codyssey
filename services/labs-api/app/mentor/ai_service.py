@@ -179,7 +179,7 @@ async def generate_mentor_chat_reply(
             "Rules:\n"
             "1. Ground every observation in the student's ACTUAL data below. Never fabricate progress, scores, or submissions.\n"
             "2. Do NOT act like a generic chatbot or dump long textbook lessons. Be concise, diagnostic, strategic, and actionable.\n"
-            "3. Reference specific Codyss(e)y activities (labs, coding challenges, debugging arena, projects, reverse classroom) when advising next steps.\n"
+            "3. Reference specific Codyssey Knowledge Campus activities (Temple Classroom, Coding Labs, Reverse Classroom, Coding Battle Arena, projects) when advising next steps.\n"
             "4. Remember the current conversation context.\n\n"
             f"Career Goal: {career_goal}\n"
             f"Student Data: {_snapshot_brief(snapshot)}\n"

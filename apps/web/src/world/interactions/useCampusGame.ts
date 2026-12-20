@@ -47,39 +47,49 @@ function writeSavedState(state: SavedCampusState) {
   } catch { /* Storage can be unavailable. */ }
 }
 
+function buildInitialGameSetup() {
+  const route = parseCampusRoute()
+  const saved = readSavedState()
+  const scene: SceneId = route.fromUrl ? route.scene : (saved?.scene ?? 'campus')
+  const start: Point3 = route.fromUrl
+    ? (route.activity
+      ? (route.scene === 'campus' ? campus.spawn.guide : roomStation)
+      : (route.scene === 'campus' ? campus.spawn.position : roomSpawn))
+    : (saved?.position ?? campus.spawn.position)
+  const exterior: Point3 =
+    saved?.exterior ??
+    (scene !== 'campus'
+      ? (campus.districts.find((d) => d.id === scene)?.interaction.center ?? campus.spawn.position)
+      : campus.spawn.position)
+  return {
+    scene,
+    start,
+    exterior,
+    activity: route.activity,
+    arrival: scene === 'campus' && !saved && !route.fromUrl,
+  }
+}
+
 export function useCampusGame(focus: RefObject<HTMLDivElement | null>) {
-  const initialRoute = useRef(parseCampusRoute())
-  const saved = useRef(readSavedState())
-
-  const initialScene: SceneId = initialRoute.current.fromUrl
-    ? initialRoute.current.scene
-    : (saved.current?.scene ?? 'campus')
-
-  const initialStart: Point3 = initialRoute.current.fromUrl
-    ? (initialRoute.current.activity
-      ? (initialRoute.current.scene === 'campus' ? campus.spawn.guide : roomStation)
-      : (initialRoute.current.scene === 'campus' ? campus.spawn.position : roomSpawn))
-    : (saved.current?.position ?? campus.spawn.position)
+  const [initial] = useState(buildInitialGameSetup)
 
   const [walk, setWalk] = useState<{ start: Point3; attempt: number; arrival: boolean } | null>(
-    { start: initialStart, attempt: 0, arrival: initialScene === 'campus' && !saved.current && !initialRoute.current.fromUrl },
+    () => ({ start: initial.start, attempt: 0, arrival: initial.arrival }),
   )
-  const [scene, setScene] = useState<SceneId>(initialScene)
+  const [scene, setScene] = useState<SceneId>(initial.scene)
   const [action, setAction] = useState<Action>()
-  const [activity, setActivity] = useState<StationId | undefined>(initialRoute.current.activity)
-  const [directActivity, setDirectActivity] = useState<boolean>(Boolean(initialRoute.current.activity))
+  const [activity, setActivity] = useState<StationId | undefined>(initial.activity)
+  const [directActivity, setDirectActivity] = useState<boolean>(Boolean(initial.activity))
   const [loading, setLoading] = useState(false)
+  const [enteringLabel, setEnteringLabel] = useState<string | null>(null)
   const [error, setError] = useState('')
-  const [seated, setSeated] = useState<{ seat: Point3; stand: Point3 } | null>(null)
+  const [seated, setSeated] = useState<{ seat: Point3; stand: Point3; yaw?: number; benchId?: string } | null>(null)
   const [progress, setProgress] = useState(readQuest)
   const transition = useRef(false)
-  const position = useRef<Point3>(initialStart)
-  const exterior = useRef<Point3>(
-    saved.current?.exterior ??
-    (initialScene !== 'campus'
-      ? (campus.districts.find((d) => d.id === initialScene)?.interaction.center ?? campus.spawn.position)
-      : campus.spawn.position),
-  )
+  const position = useRef<Point3>(initial.start)
+  const exterior = useRef<Point3>(initial.exterior)
+  const lastSavedPos = useRef<Point3>(initial.start)
+  const lastSaveTime = useRef(0)
   const serial = useRef(0)
 
   useEffect(() => {
@@ -123,11 +133,46 @@ export function useCampusGame(focus: RefObject<HTMLDivElement | null>) {
     focus.current?.focus()
   }
 
+  const travelTo = useCallback((point: Point3) => {
+    setSeated(null)
+    setScene('campus')
+    setActivity(undefined)
+    setDirectActivity(false)
+    setAction(undefined)
+    position.current = point
+    exterior.current = point
+    setWalk({ start: point, attempt: ++serial.current, arrival: false })
+    writeSavedState({ scene: 'campus', position: point, exterior: point })
+    navigateCampusUrl('/campus')
+    focus.current?.focus()
+  }, [focus])
+
   const onPosition = useCallback((point: Point3, targeted = true) => {
     if (seated) return
+    const prev = position.current
+    const movedSq =
+      (point[0] - prev[0]) ** 2 +
+      (point[1] - prev[1]) ** 2 +
+      (point[2] - prev[2]) ** 2
     position.current = point
-    useCampusStore.setState({ mapPlayer: { position: point, scene } })
-    writeSavedState({ scene, position: point, exterior: exterior.current })
+
+    const currentMapPlayer = useCampusStore.getState().mapPlayer
+    if (!currentMapPlayer || currentMapPlayer.scene !== scene || movedSq > 0.0004) {
+      useCampusStore.setState({ mapPlayer: { position: point, scene } })
+    }
+
+    const now = performance.now()
+    const savedPrev = lastSavedPos.current
+    const savedDistSq =
+      (point[0] - savedPrev[0]) ** 2 +
+      (point[1] - savedPrev[1]) ** 2 +
+      (point[2] - savedPrev[2]) ** 2
+    if (savedDistSq > 0.0625 || now - lastSaveTime.current > 750) {
+      lastSavedPos.current = point
+      lastSaveTime.current = now
+      writeSavedState({ scene, position: point, exterior: exterior.current })
+    }
+
     const next = targeted ? nearbyAction(scene, point) : undefined
     setAction((current) => current?.label === next?.label ? current : next)
     if (scene === 'campus' && Math.hypot(point[0], point[2]) <= campus.plaza.radius) record('plaza')
@@ -136,11 +181,16 @@ export function useCampusGame(focus: RefObject<HTMLDivElement | null>) {
   async function enter(district: DistrictId) {
     setSeated(null)
     transition.current = true
+    const districtName = campus.districts.find((d) => d.id === district)?.name ?? rooms[district].name
+    setEnteringLabel(`Entering ${districtName}…`)
     setLoading(true)
     setError('')
     exterior.current = position.current
     try {
-      await import('../scene/DistrictRoom')
+      await Promise.all([
+        import('../scene/DistrictRoom'),
+        new Promise((resolve) => window.setTimeout(resolve, 680)),
+      ])
       setScene(district)
       position.current = roomSpawn
       setAction(undefined)
@@ -150,10 +200,11 @@ export function useCampusGame(focus: RefObject<HTMLDivElement | null>) {
       if (district !== 'teach') record(district)
       focus.current?.focus()
     } catch {
-      setError('The district could not load. You are still on campus.')
+      setError(`Could not load ${districtName}. You are still on campus.`)
     } finally {
       transition.current = false
       setLoading(false)
+      setEnteringLabel(null)
     }
   }
 
@@ -182,7 +233,12 @@ export function useCampusGame(focus: RefObject<HTMLDivElement | null>) {
     if (!action) return
     if (action.id === 'sit') {
       unlockView()
-      setSeated({ seat: action.seat, stand: position.current })
+      setSeated({
+        seat: action.seat,
+        stand: position.current,
+        ...(action.yaw !== undefined ? { yaw: action.yaw } : {}),
+        ...(action.benchId !== undefined ? { benchId: action.benchId } : {}),
+      })
       setAction({ id: 'sit', seat: action.seat, label: 'Stand up' })
       focus.current?.focus()
       return
@@ -229,9 +285,16 @@ export function useCampusGame(focus: RefObject<HTMLDivElement | null>) {
     focus.current?.focus()
   }
 
-  return { walk, scene, action, activity, directActivity, loading, error, progress, seated: seated?.seat ?? null,
-    start, onPosition, interact, exitRoom, openSeatedActivity, openStationActivity, closeActivity, inspect: () => {
+  return { walk, scene, action, activity, directActivity, loading, enteringLabel, error, progress,
+    seated: seated
+      ? {
+          seat: seated.seat,
+          ...(seated.yaw !== undefined ? { yaw: seated.yaw } : {}),
+          ...(seated.benchId !== undefined ? { benchId: seated.benchId } : {}),
+        }
+      : null,
+    start, travelTo, onPosition, interact, exitRoom, openSeatedActivity, openStationActivity, closeActivity, inspect: () => {
       setWalk(null)
-      useCampusStore.setState({ mapPlayer: null })
+      useCampusStore.setState({ mapPlayer: null, cameraTarget: 'overview' })
     } }
 }

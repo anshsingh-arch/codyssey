@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from 'react'
-import { campus, pathPoints } from '../config/campus'
-import type { Bridge, Point3 } from '../config/types'
-import { Beam, Block, blockout } from '../greybox/forms'
-import { bridgeDeckHeight, bridgeProfile, ribbonIndices, ribbonVertices } from './routeProfile'
+import { getCampusTextures, getTiledCampusTexture } from '../config/campusTextures'
+import { PATH_LINKS } from '../config/storybookPalette'
+import type { Point3 } from '../config/types'
+import { ribbonIndices, ribbonVertices } from './routeProfile'
 import { makeSurface } from './surfaceGeometry'
 
 export function RouteSurface({ points, width, color, lift }: {
@@ -12,53 +12,76 @@ export function RouteSurface({ points, width, color, lift }: {
   useEffect(() => () => mesh.dispose(), [mesh])
   return (
     <mesh geometry={mesh} receiveShadow>
-      <meshStandardMaterial color={color} roughness={0.94} />
+      <meshStandardMaterial color={color} roughness={0.85} />
     </mesh>
   )
 }
 
-function Footbridge({ bridge }: { bridge: Bridge }) {
-  const profile = bridgeProfile(bridge)
-  const railX = bridge.width / 2 - 0.2
-  const railLength = bridge.deckLength / 2
-  const deckY = bridge.rise + 0.06
+export function CampusRoutes() {
+  const textures = useMemo(() => getCampusTextures(), [])
+
+  const routeSpecs = useMemo(
+    () =>
+      PATH_LINKS.map(({ from, to }, idx) => {
+        const dx = to[0] - from[0]
+        const dz = to[1] - from[1]
+        const len = Math.hypot(dx, dz)
+        const angle = Math.atan2(dx, dz)
+        const mx = (from[0] + to[0]) / 2
+        const mz = (from[1] + to[1]) / 2
+        // Subtle monotonic vertical stagger eliminates coplanar z-fighting where radial avenues intersect
+        const yStep = idx * 0.0028
+        return {
+          idx,
+          len,
+          angle,
+          mx,
+          mz,
+          yStep,
+          paverMap: getTiledCampusTexture('pavers', 1.25, Math.max(1, len / 2.25)),
+        }
+      }),
+    [],
+  )
+
   return (
-    <group name={bridge.name} position={[...bridge.center]}>
-      <RouteSurface points={profile} width={bridge.width} color="#ad8b65" lift={0.085} />
-      <Block size={[bridge.width, 0.42, bridge.deckLength]} at={[0, bridge.rise - 0.13, 0]} color={blockout.timber} />
-      {[-1, 1].map((side) => (
-        <group key={side} position-x={side * railX}>
-          <Beam start={[0, deckY + 0.78, -railLength]} end={[0, deckY + 0.78, railLength]}
-            width={0.2} depth={0.22} color={blockout.vermilion} />
-          {[-railLength, 0, railLength].map((z) => (
-            <Block key={z} size={[0.27, 1.05, 0.27]} at={[0, bridgeDeckHeight(bridge, z) + 0.55, z]}
-              color={blockout.darkTimber} />
+    <group name="Realistic stone-paver avenues with limestone curbs">
+      {/* Radial interlocking sandstone-paver avenues with natural cut-limestone border curbs */}
+      {routeSpecs.map(({ idx, len, angle, mx, mz, yStep, paverMap }) => (
+        <group key={idx} position={[mx, yStep, mz]} rotation-y={angle}>
+          {/* Natural cut-limestone border curbs flanking the stone walkway */}
+          <mesh position={[0, 0.032, 0]} receiveShadow>
+            <boxGeometry args={[3.22, 0.064, len]} />
+            <meshStandardMaterial
+              map={textures.stucco}
+              color="#cec5b7"
+              roughness={0.86}
+              polygonOffset
+              polygonOffsetFactor={-0.5 - idx * 0.2}
+              polygonOffsetUnits={-1}
+            />
+          </mesh>
+          {/* Interlocking warm sandstone paver avenue with proportional non-stretched UV repeat */}
+          <mesh position={[0, 0.045, 0]} receiveShadow>
+            <boxGeometry args={[2.8, 0.09, len]} />
+            <meshStandardMaterial
+              map={paverMap}
+              color="#f5f0e7"
+              roughness={0.82}
+              polygonOffset
+              polygonOffsetFactor={-1 - idx * 0.25}
+              polygonOffsetUnits={-1}
+            />
+          </mesh>
+          {/* Subtle brushed-brass inlay seam accent down walkway edges */}
+          {[-1.38, 1.38].map((ex) => (
+            <mesh key={`trim-${ex}`} position={[ex, 0.094, 0]}>
+              <boxGeometry args={[0.045, 0.012, len - 0.5]} />
+              <meshStandardMaterial color="#cfa154" roughness={0.35} metalness={0.62} />
+            </mesh>
           ))}
         </group>
       ))}
-      {[-1, 1].map((side) => (
-        <Block key={side} size={[bridge.width + 0.26, 0.36, 0.78]}
-          at={[0, -0.08, side * (bridge.length / 2 - 0.2)]} color={blockout.stoneEdge} />
-      ))}
-    </group>
-  )
-}
-
-export function CampusRoutes() {
-  return (
-    <group name="Pedestrian route geometry">
-      {campus.connections.filter(({ bridge }) => !bridge).map((path) => {
-        const points = pathPoints(path)
-        const secondary = path.width === 3
-        return (
-          <group key={`${path.from}-${path.to}`}>
-            <RouteSurface points={points} width={path.width + 0.16} color={blockout.stoneEdge} lift={secondary ? 0.018 : 0.038} />
-            <RouteSurface points={points} width={path.width} color={secondary ? '#b5ad88' : blockout.stone}
-              lift={secondary ? 0.031 : 0.055} />
-          </group>
-        )
-      })}
-      {Object.values(campus.bridges).map((bridge) => <Footbridge key={bridge.id} bridge={bridge} />)}
     </group>
   )
 }

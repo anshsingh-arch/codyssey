@@ -88,7 +88,7 @@ const TOPICS: readonly KnowledgeTopic[] = [
     patterns: [/3d\s*campus/i, /navigate/i, /controls?/i, /mobile/i, /phone/i, /touch/i, /wasd/i, /plaza/i, /temple/i],
     keywords: ['3d', 'campus', 'walk', 'move', 'mobile', 'keyboard', 'map', 'plaza', 'temple', 'explore', 'district'],
     reply: {
-      text: 'You can explore the 3D Knowledge Campus in first-person or third-person using keyboard/mouse or mobile touch controls—and you never need precise 3D movement. Use the campus map or Quick Jump menu anytime to teleport straight to Knowledge Plaza, Temple Classroom, Coding Labs, Reverse Classroom, or Code Battle Arena.',
+      text: 'You can explore the 3D Knowledge Campus in first-person or third-person using keyboard/mouse or mobile touch controls—and you never need precise 3D movement. Use the campus map or Quick Jump menu anytime to teleport straight to Knowledge Campus center, Temple Classroom, Coding Labs, Reverse Classroom, or Code Battle Arena.',
       actions: [
         { label: 'Enter 3D Campus ↗', action: 'route', target: '/campus' },
         { label: 'Preview Campus Zones ↓', action: 'hash', target: '#campus' },

@@ -1,0 +1,286 @@
+/* Scoped Codyssey-branded Choose Your Avatar modal (.avatar-modal-*) */
+
+.avatar-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(8, 16, 36, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: avatarBackdropIn 0.22s ease-out both;
+}
+
+.avatar-modal-shell {
+  width: min(820px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+  padding: 26px 28px 24px;
+  background: #FFF9F5;
+  border: 2.5px solid #1D1412;
+  border-radius: 26px;
+  box-shadow: 0 10px 0 #1D1412, 0 28px 72px rgba(4, 9, 22, 0.55);
+  color: #1D1412;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  animation: avatarShellIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.avatar-modal-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.avatar-modal-eyebrow {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "Space Grotesk", "Inter", system-ui, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #C8303F;
+  text-transform: uppercase;
+}
+
+.avatar-modal-title {
+  margin: 0;
+  font-family: "Bricolage Grotesque", "Space Grotesk", system-ui, sans-serif;
+  font-size: clamp(1.5rem, 2.4vw, 1.95rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: #1D1412;
+}
+
+.avatar-modal-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: #5C473A;
+}
+
+.avatar-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.campus-shell button.avatar-choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  padding: 14px;
+  gap: 14px;
+  min-height: 0;
+  background: #FDE9DD;
+  border: 2.5px solid #30251D;
+  border-radius: 20px;
+  box-shadow: 0 4px 0 #30251D;
+  cursor: pointer;
+  transition:
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.campus-shell button.avatar-choice-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 7px 0 #1D1412;
+  background: #FFF3E9;
+}
+
+.campus-shell button.avatar-choice-card.is-selected.avatar-choice-female {
+  background: #FFF3F1;
+  border-color: #E8636F;
+  box-shadow: 0 6px 0 #C8303F;
+}
+
+.campus-shell button.avatar-choice-card.is-selected.avatar-choice-male {
+  background: #FFF8E6;
+  border-color: #D98A1E;
+  box-shadow: 0 6px 0 #B86F12;
+}
+
+.avatar-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 11;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 35%, #162B52 0%, #0B162D 62%, #060C1A 100%);
+  border: 2px solid #1D1412;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.avatar-voxel-svg {
+  width: 78%;
+  height: 92%;
+  display: block;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.35));
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.avatar-choice-card:hover .avatar-voxel-svg,
+.avatar-choice-card.is-selected .avatar-voxel-svg {
+  transform: translateY(-4px) scale(1.04);
+}
+
+.avatar-selected-pill {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #1D1412;
+  border: 1.8px solid #1D1412;
+  box-shadow: 0 2px 0 #1D1412;
+}
+
+.avatar-choice-female .avatar-selected-pill {
+  background: #FF94A1;
+}
+
+.avatar-choice-male .avatar-selected-pill {
+  background: #FBC75B;
+}
+
+.avatar-gender-chip {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 250, 244, 0.92);
+  border: 1.6px solid #1D1412;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #1D1412;
+}
+
+.avatar-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.avatar-card-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.avatar-card-title-row strong {
+  font-family: "Bricolage Grotesque", "Space Grotesk", system-ui, sans-serif;
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: #1D1412;
+}
+
+.avatar-role-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1.6px solid #30251D;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #30251D;
+}
+
+.avatar-card-meta p {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  color: #5C473A;
+  font-weight: 500;
+}
+
+.avatar-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.campus-shell button.avatar-btn-cancel {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 2px solid #30251D;
+  box-shadow: 0 3px 0 #30251D;
+  color: #1D1412;
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+
+.campus-shell button.avatar-btn-cancel:hover {
+  background: #FDE9DD;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 #1D1412;
+}
+
+.campus-shell button.avatar-btn-confirm {
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 12px;
+  background: #F6AE3C;
+  border: 2.2px solid #1D1412;
+  box-shadow: 0 3.5px 0 #1D1412;
+  color: #1D1412;
+  font-family: "Bricolage Grotesque", "Space Grotesk", system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 0.94rem;
+}
+
+.campus-shell button.avatar-btn-confirm:hover {
+  background: #FFC45A;
+  transform: translateY(-2px);
+  box-shadow: 0 5.5px 0 #1D1412;
+}
+
+.campus-shell button.avatar-btn-confirm:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #1D1412;
+}
+
+@keyframes avatarBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes avatarShellIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 680px) {
+  .avatar-card-grid {
+    grid-template-columns: 1fr;
+  }
+  .avatar-modal-shell {
+    padding: 20px 18px;
+  }
+}

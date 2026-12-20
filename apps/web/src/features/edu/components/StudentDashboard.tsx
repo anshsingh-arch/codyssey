@@ -535,7 +535,7 @@ export default function StudentDashboard() {
               onClick={() => goToRoute('/classroom')}
             >
               <MessageSquareCode size={16} />
-              <span>AI Classroom</span>
+              <span>Temple Classroom</span>
             </button>
             <button
               type="button"
@@ -1026,7 +1026,7 @@ export default function StudentDashboard() {
                         </div>
                         <p className="dash-small dash-muted" style={{ margin: 0 }}>
                           {teaching
-                            ? `${teaching.sessions_completed} completed sessions · ${latestTeachingDate ?? 'AI Classroom'}`
+                            ? `${teaching.sessions_completed} completed sessions · ${latestTeachingDate ?? 'Reverse Classroom'}`
                             : 'Teach AI Student Kabir to generate your teaching evaluation.'}
                         </p>
                       </div>

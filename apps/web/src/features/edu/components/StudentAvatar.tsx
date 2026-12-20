@@ -11,8 +11,8 @@ export function StudentAvatar({
       title={`AI Student (${mood})`}
     >
       <svg viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r="32" fill="#172724" />
-        <path d="M12 60c2-11 10-16 20-16s18 5 20 16" fill="#358a89" />
+        <circle cx="32" cy="32" r="32" fill="#f7e2d4" />
+        <path d="M12 60c2-11 10-16 20-16s18 5 20 16" fill="#ff6f65" />
         <rect x="27" y="38" width="10" height="8" rx="4" fill="#e2b494" />
         <circle cx="32" cy="28" r="13" fill="#edc4a6" />
         <path

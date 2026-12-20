@@ -3,7 +3,8 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  color: #e2e8f0;
+  color: #111111;
+  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 .campus-mentor-head {
@@ -20,29 +21,32 @@
 }
 
 .campus-mentor-avatar {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 11px;
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(45, 212, 191, 0.22));
-  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: #ff6f65;
+  border: 2px solid #111111;
+  box-shadow: 0 2.5px 0 #111111;
   display: grid;
   place-items: center;
-  color: #7dd3fc;
+  color: #111111;
+  transition: transform 0.2s ease, background-color 0.2s ease;
 }
 
 .campus-mentor-avatar[data-speaking='true'] {
-  box-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
-  border-color: #38bdf8;
+  background: #ffc96d;
+  transform: scale(1.05);
 }
 
 .campus-mentor-speaking-tag {
   display: inline-block;
   margin-left: 6px;
   font-size: 10.5px;
-  font-weight: 600;
-  color: #38bdf8;
-  background: rgba(56, 189, 248, 0.14);
-  padding: 2px 7px;
+  font-weight: 700;
+  color: #111111;
+  background: #ffc96d;
+  border: 1.5px solid #111111;
+  padding: 2px 8px;
   border-radius: 999px;
   vertical-align: middle;
 }
@@ -51,11 +55,11 @@
   margin-left: 8px;
   background: transparent;
   border: none;
-  color: #7dd3fc;
+  color: #a6352e;
   cursor: pointer;
   padding: 2px;
   vertical-align: middle;
-  opacity: 0.75;
+  opacity: 0.8;
 }
 
 .campus-mentor-replay:hover {
@@ -64,41 +68,48 @@
 
 .campus-mentor-id h2 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 650;
-  color: #f8fafc;
+  font-family: "Space Grotesk", "Inter", system-ui, sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: #111111;
 }
 
 .campus-mentor-id span {
   font-size: 12px;
-  color: #94a3b8;
+  color: #5c473a;
+  font-weight: 500;
 }
 
 .campus-mentor-close {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  background: rgba(255, 255, 255, 0.04);
-  color: #cbd5e1;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 10px;
+  border: 2px solid #111111;
+  box-shadow: 0 2px 0 #111111;
+  background: #ffffff;
+  color: #111111;
   display: grid;
   place-items: center;
   cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
 .campus-mentor-close:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
+  background: #fff1e6;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 0 #111111;
 }
 
 .campus-mentor-summary {
   padding: 10px 12px;
-  border-radius: 10px;
-  background: rgba(56, 189, 248, 0.08);
-  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 12px;
+  background: #fdf0e4;
+  border: 1.5px solid #e2c5b0;
   font-size: 12.5px;
   line-height: 1.5;
-  color: #cbd5e1;
+  color: #30251d;
 }
 
 .campus-mentor-chat {
@@ -121,16 +132,17 @@
 
 .campus-mentor-msg[data-role='user'] {
   align-self: flex-end;
-  background: rgba(56, 189, 248, 0.18);
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  color: #f0f9ff;
+  background: #ffc96d;
+  border: 1.5px solid #111111;
+  color: #111111;
+  font-weight: 500;
 }
 
 .campus-mentor-msg[data-role='mentor'] {
   align-self: flex-start;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  color: #e2e8f0;
+  background: #fdf0e4;
+  border: 1.5px solid #e2c5b0;
+  color: #111111;
 }
 
 .campus-mentor-chips {
@@ -141,17 +153,22 @@
 
 .campus-mentor-chip {
   font-size: 11.5px;
-  padding: 4px 9px;
+  font-weight: 600;
+  min-height: 28px;
+  padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(255, 255, 255, 0.04);
-  color: #cbd5e1;
+  border: 1.5px solid #30251d;
+  background: #fffaf4;
+  color: #30251d;
   cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
 }
 
 .campus-mentor-chip:hover {
-  border-color: rgba(56, 189, 248, 0.45);
-  color: #ffffff;
+  background: #ffe8d4;
+  border-color: #111111;
+  color: #111111;
+  transform: translateY(-1px);
 }
 
 .campus-mentor-form {
@@ -161,29 +178,38 @@
 
 .campus-mentor-input {
   flex: 1;
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  border-radius: 10px;
+  background: #ffffff;
+  border: 2px solid #30251d;
+  border-radius: 11px;
   padding: 9px 11px;
-  color: #f8fafc;
+  color: #111111;
   font-size: 13px;
   outline: none;
 }
 
 .campus-mentor-input:focus {
-  border-color: rgba(56, 189, 248, 0.55);
+  border-color: #111111;
 }
 
 .campus-mentor-send {
-  padding: 0 13px;
-  border-radius: 10px;
-  border: none;
-  background: linear-gradient(135deg, #0ea5e9, #2563eb);
-  color: #ffffff;
+  padding: 0 14px;
+  min-height: 38px;
+  border-radius: 11px;
+  border: 2px solid #111111;
+  box-shadow: 0 2.5px 0 #111111;
+  background: #ff6f65;
+  color: #111111;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.campus-mentor-send:hover:not(:disabled) {
+  background: #ff8177;
+  transform: translateY(-2px);
+  box-shadow: 0 4.5px 0 #111111;
 }
 
 .campus-mentor-send:disabled {

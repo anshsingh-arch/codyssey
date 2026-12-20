@@ -235,8 +235,8 @@ def _rng(seed: int):
 def build_dataset() -> Dict[str, List[Dict[str, Any]]]:
     r = _rng(42)
     pick = lambda xs: xs[r() % len(xs)]  # noqa: E731
-    first = ["Aarav", "Maya", "Liam", "Zara", "Noah", "Isha", "Kenji", "Sofia", "Omar", "Chloe", "Ravi", "Elena", "Tariq", "Mei", "Lucas", "Nia"]
-    last = ["Sharma", "Patel", "Nguyen", "Garcia", "Kim", "Okafor", "Silva", "Rossi", "Khan", "Meyer"]
+    first = ["Ansh", "Maya", "Liam", "Zara", "Noah", "Isha", "Kenji", "Sofia", "Omar", "Chloe", "Ravi", "Elena", "Tariq", "Mei", "Lucas", "Nia"]
+    last = ["Singh", "Patel", "Nguyen", "Garcia", "Kim", "Okafor", "Silva", "Rossi", "Khan", "Meyer"]
     countries = ["IN", "US", "DE", "BR", "JP", "NG", "FR", "GB"]
     interests = ["backend", "frontend", "devops", "data", "ml", "security", "mobile", "databases"]
     base = datetime(2025, 1, 1, tzinfo=timezone.utc)

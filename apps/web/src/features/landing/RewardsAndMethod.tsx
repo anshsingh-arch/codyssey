@@ -28,7 +28,7 @@ export function RewardsAndMethod() {
               </h2>
               <p className="mt-3 text-sm sm:text-base leading-relaxed text-[#111]/72">
                 Each completed lab and Reverse Classroom rubric awards tracked Campus XP, lights up
-                the matching landmark on Knowledge Plaza, and adds verified proof to your Student
+                the matching landmark on Knowledge Campus, and adds verified proof to your Student
                 Dashboard.
               </p>
             </SpotlightCard>

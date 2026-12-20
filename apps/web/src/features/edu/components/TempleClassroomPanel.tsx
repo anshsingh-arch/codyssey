@@ -39,7 +39,7 @@ export default function TempleClassroomPanel() {
     <div className="edu-panel">
       <div className="edu-row">
         <button type="button" data-active={tab === 'sensei'} onClick={() => { setTab('sensei'); navigateCampusUrl('/classroom') }}>
-          <BookOpen size={14} /> Sensei&apos;s Python Classroom
+          <BookOpen size={14} /> Sensei&apos;s Temple Classroom
         </button>
         <button type="button" data-active={tab === 'progress'} onClick={() => { setTab('progress'); navigateCampusUrl('/classroom/progress') }}>
           <Award size={14} /> Learning Progress &amp; CS/AI Tracks

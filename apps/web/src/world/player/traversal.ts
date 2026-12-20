@@ -1,58 +1,104 @@
 import { campus } from '../config/campus'
-import { trees, arrivalLanterns, plazaSignposts, plazaBenches } from '../config/landscape'
+import { arrivalLanterns, campusBenches } from '../config/landscape'
+import {
+  ASTRA_CENTER,
+  ASTRA_TOWER_RADIUS,
+  ISLAND_WALK_RADIUS,
+  POND_CENTER,
+  POND_COLLIDE_RADIUS,
+  TREE_SPOTS,
+} from '../config/storybookPalette'
 import type { Point3 } from '../config/types'
-import { bridgeDeckHeight } from '../terrain/routeProfile'
-import { terrainHeightAt } from '../terrain/terrainProfile'
 import { playerConfig } from './gameplayPhysics'
 
 const clearance = playerConfig.radius
-const smallObstacles = [...arrivalLanterns, ...plazaSignposts.map(({ at }) => at), campus.spawn.guide, campus.spawn.mentor]
+
+// Campus Gate sits at (-14, 0, 16) rotated -PI/4 so its archway opens NE toward Knowledge Plaza.
+// Local pillars at (±2.5, 0, 0) rotated by -PI/4 straddle the walkway at (-15.768, 14.232) and (-12.232, 17.768).
+const GATE_SIN = Math.sin(Math.PI / 4)
+const GATE_COS = Math.cos(Math.PI / 4)
+const GATE_PILLARS: readonly (readonly [number, number])[] = [
+  [campus.gate.position[0] - 2.5 * GATE_COS, campus.gate.position[2] - 2.5 * GATE_SIN],
+  [campus.gate.position[0] + 2.5 * GATE_COS, campus.gate.position[2] + 2.5 * GATE_SIN],
+]
+
+const smallObstacles: readonly Point3[] = [
+  ...arrivalLanterns,
+  campus.spawn.guide,
+  campus.spawn.mentor,
+]
 
 export function walkableHeight(x: number, z: number): number | undefined {
-  if (Math.abs(x) > campus.dimensions.width / 2 - clearance ||
-      Math.abs(z) > campus.dimensions.depth / 2 - clearance) return
-  const { plaza, gate } = campus
-  const plazaDistance = Math.hypot(x, z)
-  if (plazaDistance < plaza.coreRadius + clearance) return
-  if (Math.abs(z - gate.position[2]) < 0.75 + clearance &&
-      Math.abs(Math.abs(x) - (gate.opening / 2 + 0.48)) < 0.75 + clearance) return
-  if (trees.some(([tx, tz, height]) => Math.hypot(x - tx, z - tz) < clearance + height * 0.07)) return
-  if (smallObstacles
-    .some(([px, , pz]) => Math.hypot(x - px, z - pz) < clearance + 0.2)) return
-  if (plazaBenches.some(({ at: [px, , pz], rotationY }) => {
-    const dx = x - px
-    const dz = z - pz
-    return Math.abs(dx * Math.cos(rotationY) - dz * Math.sin(rotationY)) < 1.45 + clearance &&
-      Math.abs(dx * Math.sin(rotationY) + dz * Math.cos(rotationY)) < 0.35 + clearance
-  })) return
-
-  for (const bridge of Object.values(campus.bridges)) {
-    const localX = x - bridge.center[0]
-    const localZ = z - bridge.center[2]
-    if (Math.abs(localZ) > bridge.length / 2 || Math.abs(localX) > bridge.width / 2) continue
-    if (Math.abs(localX) > bridge.width / 2 - clearance) return
-    return bridgeDeckHeight(bridge, localZ) + 0.085
+  // Stay cleanly inside the octagonal perimeter boundary fence (inner gravel curb apothem)
+  if (
+    Math.abs(x) > ISLAND_WALK_RADIUS ||
+    Math.abs(z) > ISLAND_WALK_RADIUS ||
+    (Math.abs(x) + Math.abs(z)) * Math.SQRT1_2 > ISLAND_WALK_RADIUS
+  ) {
+    return
   }
 
+  const { plaza } = campus
+  const plazaDistance = Math.hypot(x, z)
+  if (plazaDistance < plaza.coreRadius + clearance) return
+
+  // Tranquil Pond (South)
+  if (Math.hypot(x - POND_CENTER[0], z - POND_CENTER[1]) < POND_COLLIDE_RADIUS + clearance) return
+
+  // Campus Gate twin pillars (center archway stays wide open to walk straight through)
+  for (const [px, pz] of GATE_PILLARS) {
+    if (Math.hypot(x - px, z - pz) < 0.85 + clearance) return
+  }
+
+  // Astra Observatory circular tower
+  if (Math.hypot(x - ASTRA_CENTER[0], z - ASTRA_CENTER[2]) < ASTRA_TOWER_RADIUS + clearance) return
+
+  // Perimeter storybook trees
+  for (const [tx, tz, sc] of TREE_SPOTS) {
+    if (Math.hypot(x - tx, z - tz) < 0.65 * sc + clearance) return
+  }
+
+  // Streetlamps, Hikari Guide, Astra AI Mentor
+  for (const [px, , pz] of smallObstacles) {
+    if (Math.hypot(x - px, z - pz) < 0.35 + clearance) return
+  }
+
+  // Crafted wooden park benches across Knowledge Plaza & campus grounds
+  for (const { at: [px, , pz], rotationY } of campusBenches) {
+    const dx = x - px
+    const dz = z - pz
+    if (
+      Math.abs(dx * Math.cos(rotationY) - dz * Math.sin(rotationY)) < 1.02 + clearance &&
+      Math.abs(dx * Math.sin(rotationY) + dz * Math.cos(rotationY)) < 0.36 + clearance
+    ) {
+      return
+    }
+  }
+
+  // 4 District building footprints + smooth entry approaches
   for (const district of campus.districts) {
     const dx = x - district.position[0]
     const dz = z - district.position[2]
+    if (district.id === 'compete') {
+      if (Math.hypot(dx, dz) < district.dimensions[0] / 2 + clearance) return
+      continue
+    }
     const sin = Math.sin(district.rotationY)
     const cos = Math.cos(district.rotationY)
     const localX = dx * cos - dz * sin
     const localZ = dx * sin + dz * cos
     const [width, , depth] = district.dimensions
     if (Math.abs(localX) < width / 2 + clearance && Math.abs(localZ) < depth / 2 + clearance) return
-    const run = Math.hypot(district.interaction.center[0] - district.entrance[0],
-      district.interaction.center[2] - district.entrance[2])
-    if (Math.abs(localX) < 1.6 && localZ >= depth / 2 && localZ < depth / 2 + run) {
-      return district.entrance[1] * (1 - (localZ - depth / 2) / run) + 0.083
+    const run = Math.hypot(
+      district.interaction.center[0] - district.entrance[0],
+      district.interaction.center[2] - district.entrance[2],
+    )
+    if (Math.abs(localX) < 1.8 && localZ >= depth / 2 && localZ < depth / 2 + run) {
+      return district.entrance[1] * (1 - (localZ - depth / 2) / run) + 0.08
     }
   }
 
-  const height = terrainHeightAt(x, z)
-  if (height < -0.17) return
-  return plazaDistance < plaza.radius ? plaza.rise : Math.max(0.055, height)
+  return plazaDistance < plaza.radius ? plaza.rise : 0.06
 }
 
 export function walkStep(position: Point3, dx: number, dz: number, heightAt = walkableHeight): Point3 {

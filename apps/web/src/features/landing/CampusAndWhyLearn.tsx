@@ -11,7 +11,7 @@ import { CurvedCampusCarousel } from './CurvedCampusCarousel'
 import { Reveal, SpotlightCard } from './SmoothMotion'
 
 const CAMPUS_ZONES = [
-  { id: 'plaza', title: 'Knowledge Plaza', image: '/assets/showcase/plaza.jpg', route: '/campus' },
+  { id: 'plaza', title: 'Knowledge Campus', image: '/assets/showcase/plaza.jpg', route: '/campus' },
   { id: 'temple-close', title: 'Memory Layout Board', image: '/assets/showcase/temple-closeup.jpg', route: '/classroom' },
   { id: 'arena', title: 'Code Battle Arena', image: '/assets/showcase/arena.jpg', route: '/arena' },
   { id: 'plaza-aerial', title: '3D Campus Aerial', image: '/assets/showcase/plaza-closeup.jpg', route: '/campus' },

@@ -1,6 +1,13 @@
 import { Billboard } from '@react-three/drei'
 import { useEffect, useMemo } from 'react'
-import { CanvasTexture, SRGBColorSpace } from 'three'
+import {
+  CanvasTexture,
+  ClampToEdgeWrapping,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  SRGBColorSpace,
+} from 'three'
+import { getCampusTextureAnisotropy } from '../../config/campusTextures'
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const words = text.split(/\s+/).filter(Boolean)
@@ -96,6 +103,12 @@ function createComicCloudTexture(text: string, speaking: boolean): CanvasTexture
   }
   const tex = new CanvasTexture(canvas)
   tex.colorSpace = SRGBColorSpace
+  tex.wrapS = ClampToEdgeWrapping
+  tex.wrapT = ClampToEdgeWrapping
+  tex.generateMipmaps = true
+  tex.minFilter = LinearMipmapLinearFilter
+  tex.magFilter = LinearFilter
+  tex.anisotropy = getCampusTextureAnisotropy()
   tex.needsUpdate = true
   return tex
 }

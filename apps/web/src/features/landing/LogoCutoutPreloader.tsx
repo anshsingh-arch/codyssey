@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '../../world/config/useReducedMotion'
 import { CodysseyLogo } from '../../components/CodysseyLogo'
+import './LogoCutoutPreloader.css'
 
 export interface LogoCutoutTiming {
   /** Monogram + wordmark entrance hold duration (ms) */
@@ -11,9 +12,9 @@ export interface LogoCutoutTiming {
   expandYMs: number
   /** Overlap between horizontal end and vertical start for fluid flow (ms) */
   phaseOverlapMs: number
-  /** Logo FLIP glide duration into Navbar logo slot (ms) */
+  /** Logo FLIP glide duration into target logo slot (ms) */
   logoFlipMs: number
-  /** Fraction of total opening at which hero headline overlap triggers (0.78 = last ~22%) */
+  /** Fraction of opening motion at which hero/content overlap triggers (0.78 = last ~22%) */
   overlapAt: number
   /** Reduced-motion gentle fade duration (ms) */
   reducedFadeMs: number
@@ -33,6 +34,8 @@ export const LOGO_CUTOUT_TIMING: LogoCutoutTiming = {
   reducedFadeMs: 200,
 }
 
+const MAX_READY_WAIT_MS = 5500
+
 /** Smooth S-curve with gentle acceleration and long luxury deceleration */
 function easeInOutQuart(t: number): number {
   const x = Math.min(1, Math.max(0, t))
@@ -47,8 +50,9 @@ function easeOutQuint(t: number): number {
 
 let cutoutPlayedInMemory = false
 
-function shouldPlayCutoutIntro(): boolean {
+function shouldPlayCutoutIntro(alwaysPlay: boolean): boolean {
   if (typeof window === 'undefined') return false
+  if (alwaysPlay) return true
   if (cutoutPlayedInMemory) return false
 
   const params = new URLSearchParams(window.location.search)
@@ -78,14 +82,22 @@ function markCutoutIntroPlayed(): void {
 export function LogoCutoutPreloader({
   timing = LOGO_CUTOUT_TIMING,
   logoTargetSelector = '[data-brand-logo="true"]',
+  ready = true,
+  alwaysPlay = false,
+  subtitle = '3D Knowledge Campus',
   onHeroRevealOverlap,
+  onComplete,
 }: {
   timing?: LogoCutoutTiming
   logoTargetSelector?: string
+  ready?: boolean
+  alwaysPlay?: boolean
+  subtitle?: string
   onHeroRevealOverlap?: () => void
+  onComplete?: () => void
 }) {
   const reducedMotion = useReducedMotion()
-  const [active, setActive] = useState<boolean>(() => shouldPlayCutoutIntro())
+  const [active, setActive] = useState<boolean>(() => shouldPlayCutoutIntro(alwaysPlay))
   const [markVisible, setMarkVisible] = useState(false)
   const [apertureOpening, setApertureOpening] = useState(false)
   const [logoFlipTransform, setLogoFlipTransform] = useState<string | null>(null)
@@ -100,24 +112,43 @@ export function LogoCutoutPreloader({
   const frameRef = useRef<HTMLDivElement>(null)
   const logoWrapRef = useRef<HTMLDivElement>(null)
 
+  const readyRef = useRef(ready)
   const overlapFiredRef = useRef(false)
+  const completeFiredRef = useRef(false)
   const onOverlapRef = useRef(onHeroRevealOverlap)
+  const onCompleteRef = useRef(onComplete)
+
+  useEffect(() => {
+    readyRef.current = ready
+  }, [ready])
 
   useEffect(() => {
     onOverlapRef.current = onHeroRevealOverlap
   }, [onHeroRevealOverlap])
 
-  // If preloader does not run (e.g., SPA back navigation), signal hero immediately
   useEffect(() => {
-    if (!active && !overlapFiredRef.current) {
-      overlapFiredRef.current = true
-      onOverlapRef.current?.()
+    onCompleteRef.current = onComplete
+  }, [onComplete])
+
+  // If preloader does not run (e.g., SPA back navigation on landing), signal immediately
+  useEffect(() => {
+    if (!active) {
+      if (!overlapFiredRef.current) {
+        overlapFiredRef.current = true
+        onOverlapRef.current?.()
+      }
+      if (!completeFiredRef.current) {
+        completeFiredRef.current = true
+        onCompleteRef.current?.()
+      }
     }
   }, [active])
 
   useLayoutEffect(() => {
     if (!active) return
-    markCutoutIntroPlayed()
+    if (!alwaysPlay) {
+      markCutoutIntroPlayed()
+    }
 
     let cancelled = false
     let rafId = 0
@@ -136,12 +167,28 @@ export function LogoCutoutPreloader({
       onOverlapRef.current?.()
     }
 
+    const fireComplete = () => {
+      if (completeFiredRef.current) return
+      completeFiredRef.current = true
+      onCompleteRef.current?.()
+    }
+
     if (reducedMotion) {
-      fireOverlap()
-      rafId = window.requestAnimationFrame(() => {
-        if (!cancelled) setReducedFading(true)
-      })
-      schedule(() => setActive(false), timing.reducedFadeMs + 40)
+      const startReducedWait = performance.now()
+      const waitUntilReady = (now: number) => {
+        if (cancelled) return
+        if (readyRef.current || now - startReducedWait >= MAX_READY_WAIT_MS) {
+          fireOverlap()
+          setReducedFading(true)
+          schedule(() => {
+            fireComplete()
+            setActive(false)
+          }, timing.reducedFadeMs + 40)
+          return
+        }
+        rafId = window.requestAnimationFrame(waitUntilReady)
+      }
+      rafId = window.requestAnimationFrame(waitUntilReady)
 
       return () => {
         cancelled = true
@@ -155,9 +202,10 @@ export function LogoCutoutPreloader({
       if (!cancelled) setMarkVisible(true)
     })
 
-    const expandYStart = timing.markInMs + timing.expandXMs - timing.phaseOverlapMs
-    const totalMs = expandYStart + timing.expandYMs
-    const startTime = performance.now()
+    const expandYOffset = timing.expandXMs - timing.phaseOverlapMs
+    const expandTotalMs = expandYOffset + timing.expandYMs
+    const mountStartTime = performance.now()
+    let openStartTime: number | null = null
     let openingStarted = false
 
     /**
@@ -211,17 +259,28 @@ export function LogoCutoutPreloader({
 
     const tick = (now: number) => {
       if (cancelled) return
-      const elapsed = now - startTime
-      const progress = elapsed / totalMs
+      const elapsedSinceMount = now - mountStartTime
 
-      // Overlap hero headline reveal with the final ~22% of the opening motion
+      if (openStartTime === null) {
+        const minEntranceDone = elapsedSinceMount >= timing.markInMs
+        const isReadyOrTimedOut = readyRef.current || elapsedSinceMount >= MAX_READY_WAIT_MS
+        if (!minEntranceDone || !isReadyOrTimedOut) {
+          applyAperture(0, 0, 0)
+          rafId = window.requestAnimationFrame(tick)
+          return
+        }
+        openStartTime = now
+      }
+
+      const openElapsed = now - openStartTime
+      const progress = openElapsed / expandTotalMs
+
+      // Overlap hero/scene reveal with the final ~22% of the opening motion
       if (progress >= timing.overlapAt) {
         fireOverlap()
       }
 
-      if (elapsed < timing.markInMs) {
-        applyAperture(0, 0, 0)
-      } else if (elapsed < totalMs) {
+      if (openElapsed < expandTotalMs) {
         triggerLogoFlip()
 
         const isNarrow = window.innerWidth < 640
@@ -229,13 +288,13 @@ export function LogoCutoutPreloader({
         const slitH = isNarrow ? 0.13 : 0.11
 
         // Horizontal progress (0 -> 1 across expandXMs)
-        const tx = Math.min(1, (elapsed - timing.markInMs) / timing.expandXMs)
+        const tx = Math.min(1, openElapsed / timing.expandXMs)
         const ex = easeInOutQuart(tx)
 
         // Vertical progress (starts smoothly during the final phaseOverlapMs of horizontal)
         const ty =
-          elapsed > expandYStart
-            ? Math.min(1, (elapsed - expandYStart) / timing.expandYMs)
+          openElapsed > expandYOffset
+            ? Math.min(1, (openElapsed - expandYOffset) / timing.expandYMs)
             : 0
         const ey = easeOutQuint(ty)
 
@@ -256,6 +315,7 @@ export function LogoCutoutPreloader({
       } else {
         applyAperture(1.02, 1.02, 0)
         fireOverlap()
+        fireComplete()
         setActive(false)
         return
       }
@@ -279,7 +339,7 @@ export function LogoCutoutPreloader({
     <div
       data-codyssey-preloader="true"
       aria-hidden="true"
-      className="fixed inset-0 z-50 overflow-hidden select-none"
+      className="codyssey-preloader"
       style={{
         pointerEvents: logoFadingOut || reducedFading ? 'none' : 'auto',
         opacity: reducedFading ? 0 : 1,
@@ -290,112 +350,57 @@ export function LogoCutoutPreloader({
     >
       {/* 4 GPU-composited brand curtains forming a genuine rectangular cutout aperture */}
       {!reducedMotion ? (
-        <div data-aperture-curtains="true" className="absolute inset-0">
-          <div
-            ref={topCurtainRef}
-            className="absolute top-0 left-0 right-0 bg-[var(--bg-peach)]"
-            style={{
-              height: '50.5%',
-              transformOrigin: 'top center',
-              willChange: 'transform',
-            }}
-          />
-          <div
-            ref={bottomCurtainRef}
-            className="absolute bottom-0 left-0 right-0 bg-[var(--bg-peach)]"
-            style={{
-              height: '50.5%',
-              transformOrigin: 'bottom center',
-              willChange: 'transform',
-            }}
-          />
-          <div
-            ref={leftCurtainRef}
-            className="absolute top-0 bottom-0 left-0 bg-[var(--bg-peach)]"
-            style={{
-              width: '50.5%',
-              transformOrigin: 'left center',
-              willChange: 'transform',
-            }}
-          />
-          <div
-            ref={rightCurtainRef}
-            className="absolute top-0 bottom-0 right-0 bg-[var(--bg-peach)]"
-            style={{
-              width: '50.5%',
-              transformOrigin: 'right center',
-              willChange: 'transform',
-            }}
-          />
+        <div data-aperture-curtains="true" className="codyssey-preloader-layer">
+          <div ref={topCurtainRef} className="codyssey-preloader-curtain codyssey-preloader-curtain-top" />
+          <div ref={bottomCurtainRef} className="codyssey-preloader-curtain codyssey-preloader-curtain-bottom" />
+          <div ref={leftCurtainRef} className="codyssey-preloader-curtain codyssey-preloader-curtain-left" />
+          <div ref={rightCurtainRef} className="codyssey-preloader-curtain codyssey-preloader-curtain-right" />
 
           {/* Subtle architectural hairline frame outlining the expanding aperture */}
-          <div
-            ref={frameRef}
-            className="pointer-events-none absolute inset-0 border border-[#30251d]/40"
-            style={{
-              transformOrigin: 'center center',
-              opacity: 0,
-              willChange: 'transform, opacity',
-            }}
-          />
+          <div ref={frameRef} className="codyssey-preloader-frame" />
         </div>
       ) : (
-        <div className="absolute inset-0 bg-[var(--bg-peach)]" />
+        <div className="codyssey-preloader-solid" />
       )}
 
       {/* Centered Monogram + Restrained Brand Lockup */}
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+      <div className="codyssey-preloader-center">
         <div
           ref={logoWrapRef}
           data-preloader-monogram="true"
-          className="inline-flex items-center justify-center"
+          className="codyssey-preloader-monogram"
           style={{
-            opacity: logoFadingOut ? 0 : markVisible || reducedMotion ? 1 : 0,
-            transform:
-              logoFlipTransform ??
-              (markVisible || reducedMotion
-                ? 'translate3d(0, 0, 0) scale(1)'
-                : 'translate3d(0, 10px, 0) scale(0.86)'),
-            willChange: 'transform, opacity',
+            opacity: logoFadingOut ? 0 : 1,
+            transform: logoFlipTransform ?? 'translate3d(0, 0, 0) scale(1)',
+            animation: logoFlipTransform || reducedMotion ? 'none' : undefined,
             transition: logoFlipTransform
               ? `transform ${timing.logoFlipMs}ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease`
-              : `transform ${timing.markInMs}ms cubic-bezier(0.16, 1, 0.3, 1), opacity ${timing.markInMs}ms cubic-bezier(0.16, 1, 0.3, 1)`,
+              : undefined,
           }}
         >
-          <CodysseyLogo className="h-16 w-16 sm:h-[72px] sm:w-[72px]" variant="light" />
+          <CodysseyLogo className="codyssey-preloader-logo-svg" variant="light" />
         </div>
 
         {/* Restrained Wordmark + Coral-to-Amber Hairline Sweep (fades out as aperture opens) */}
         {!reducedMotion && (
           <div
-            className="mt-4 flex flex-col items-center"
+            className="codyssey-preloader-lockup"
             style={{
-              opacity: apertureOpening ? 0 : markVisible ? 1 : 0,
+              opacity: apertureOpening ? 0 : 1,
               transform: apertureOpening
                 ? 'translate3d(0, -6px, 0)'
-                : markVisible
-                  ? 'translate3d(0, 0, 0)'
-                  : 'translate3d(0, 8px, 0)',
-              willChange: 'transform, opacity',
+                : 'translate3d(0, 0, 0)',
+              animation: apertureOpening ? 'none' : undefined,
               transition: apertureOpening
                 ? 'opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1)'
-                : `opacity ${timing.markInMs}ms cubic-bezier(0.16, 1, 0.3, 1) 60ms, transform ${timing.markInMs}ms cubic-bezier(0.16, 1, 0.3, 1) 60ms`,
+                : undefined,
             }}
           >
-            <span className="font-display text-lg font-bold tracking-[0.14em] text-[#111]">
-              CODYSSEY
-            </span>
-            <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#5a4638]/80">
-              3D Knowledge Campus
-            </span>
-            <span className="mt-3 block h-[2px] w-24 overflow-hidden rounded-full bg-[#30251d]/12">
+            <span className="codyssey-preloader-wordmark">CODYSSEY</span>
+            <span className="codyssey-preloader-subtitle">{subtitle}</span>
+            <span className="codyssey-preloader-track">
               <span
-                className="block h-full w-full rounded-full bg-gradient-to-r from-[#ff5a5f] via-[#f6a21a] to-[#ffc96d]"
-                style={{
-                  transformOrigin: 'left center',
-                  transform: markVisible ? 'scaleX(1)' : 'scaleX(0)',
-                  transition: `transform ${timing.markInMs}ms cubic-bezier(0.22, 1, 0.36, 1)`,
-                }}
+                className={`codyssey-preloader-bar${!ready && markVisible ? ' codyssey-preloader-bar-waiting' : ''}`}
               />
             </span>
           </div>

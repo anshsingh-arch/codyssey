@@ -1,16 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Flame, Sparkles, Trophy, Wallet } from 'lucide-react'
+import { ArrowLeft, Compass, Flame, Sparkles, Trophy, UserRound, Wallet } from 'lucide-react'
 import { CodysseyLogo } from '../../components/CodysseyLogo'
-import { useCampusStore } from '../../state/useCampusStore'
+import { AVATAR_PROFILES, useCampusStore } from '../../state/useCampusStore'
 import { getGraphicsPreset } from '../../world/config/graphics'
 import { navigateCampusUrl } from '../../features/edu/campusRouter'
 import { dashboardService } from '../../features/edu/services/dashboardService'
 import { labsService } from '../../features/edu/services/labsService'
 import type { AchievementItem, DashboardResponse } from '../../features/edu/types/api'
 
-export function CampusHud() {
+export function CampusHud({
+  onOpenGuide,
+  onOpenAvatar,
+}: {
+  onOpenGuide?: () => void
+  onOpenAvatar?: () => void
+}) {
   const graphics = useCampusStore((state) => state.graphicsPreset)
   const setGraphics = useCampusStore((state) => state.setGraphicsPreset)
+  const avatarGender = useCampusStore((state) => state.avatarGender)
+  const activeAvatar = AVATAR_PROFILES[avatarGender]
   const [walletOpen, setWalletOpen] = useState(false)
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null)
   const [achievements, setAchievements] = useState<AchievementItem[]>([])
@@ -43,26 +51,65 @@ export function CampusHud() {
 
   return (
     <header className="campus-header">
-      <div className="campus-brand">
-        <CodysseyLogo className="w-8 h-8" variant="dark" />
-        <div>
+      <button
+        type="button"
+        className="campus-brand campus-brand-btn"
+        onClick={() => navigateCampusUrl('/')}
+        aria-label="Return to Codyssey home"
+      >
+        <span data-campus-logo="true" className="campus-logo-slot">
+          <CodysseyLogo className="campus-brand-logo" variant="light" />
+        </span>
+        <div className="campus-brand-copy">
           <p className="wordmark">CODYSSEY</p>
           <h1>Knowledge Campus</h1>
         </div>
-      </div>
+      </button>
 
-      <div className="edu-row">
-        <button type="button" onClick={() => navigateCampusUrl('/')}>
-          <ArrowLeft size={15} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-          Dashboard
+      <div className="edu-row campus-hud-actions">
+        <button
+          type="button"
+          className="campus-hud-btn campus-hud-btn-dash"
+          onClick={() => navigateCampusUrl('/dashboard')}
+        >
+          <ArrowLeft size={15} />
+          <span>Dashboard</span>
         </button>
-        <button type="button" onClick={() => setWalletOpen(true)}>
-          <Wallet size={15} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-          Campus Wallet
+        {onOpenAvatar && (
+          <button
+            type="button"
+            className="campus-hud-btn campus-hud-btn-avatar"
+            onClick={onOpenAvatar}
+            title="Switch Male / Female Avatar"
+          >
+            <UserRound size={15} />
+            <span>Avatar: {activeAvatar.name}</span>
+          </button>
+        )}
+        {onOpenGuide && (
+          <button
+            type="button"
+            className="campus-hud-btn campus-hud-btn-guide"
+            onClick={onOpenGuide}
+          >
+            <Compass size={15} />
+            <span>Guide</span>
+          </button>
+        )}
+        <button
+          type="button"
+          className="campus-hud-btn campus-hud-btn-wallet"
+          onClick={() => setWalletOpen(true)}
+        >
+          <Wallet size={15} />
+          <span>Campus Wallet</span>
         </button>
         <label className="field graphics-field">
           <span>Graphics</span>
-          <select value={graphics} onChange={(event) => setGraphics(getGraphicsPreset(event.currentTarget.value))}>
+          <select
+            value={graphics}
+            onChange={(event) => setGraphics(getGraphicsPreset(event.currentTarget.value))}
+          >
             <option value="low">Low</option>
             <option value="balanced">Balanced</option>
             <option value="high">High</option>
@@ -122,7 +169,9 @@ export function CampusHud() {
             </div>
           </div>
         )}
-        <button type="button" onClick={() => setWalletOpen(false)}>Return to world</button>
+        <button type="button" className="action-button" onClick={() => setWalletOpen(false)}>
+          Return to world
+        </button>
       </dialog>
     </header>
   )

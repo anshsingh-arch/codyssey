@@ -14,9 +14,9 @@ async def seed_dev_data(db: Any) -> None:
     users = [
         {
             "id": "usr_student_01",
-            "username": "aarav_dev",
-            "email": "aarav@codyssey.dev",
-            "full_name": "Aarav Sharma",
+            "username": "ansh_dev",
+            "email": "ansh@codyssey.dev",
+            "full_name": "Ansh Singh",
             "avatar_initials": "AS",
             "password_hash": get_password_hash("codyssey123"),
             "role": "student",
@@ -95,8 +95,8 @@ async def seed_dev_data(db: Any) -> None:
             },
             {
                 "user_id": "usr_student_01",
-                "username": "aarav_dev",
-                "full_name": "Aarav Sharma",
+                "username": "ansh_dev",
+                "full_name": "Ansh Singh",
                 "avatar_initials": "AS",
                 "level": 4,
                 "xp": 890,
@@ -724,3 +724,41 @@ async def seed_dev_data(db: Any) -> None:
                 {"user_id": "usr_student_01", "achievement_id": "ach_streak_7", "unlocked_at": now - timedelta(days=2)},
             ]
         )
+
+
+def _rewrite_campus_terms(value: Any) -> Any:
+    """Recursively normalize legacy Knowledge Plaza and AI Classroom terminology in DB records."""
+    if isinstance(value, str):
+        updated = value.replace("Knowledge Plaza", "Knowledge Campus").replace("knowledge plaza", "Knowledge Campus")
+        updated = updated.replace("AI Classroom", "Temple Classroom").replace("ai classroom", "Temple Classroom")
+        return updated
+    if isinstance(value, list):
+        return [_rewrite_campus_terms(item) for item in value]
+    if isinstance(value, dict):
+        return {k: (v if k == "_id" else _rewrite_campus_terms(v)) for k, v in value.items()}
+    return value
+
+
+async def migrate_campus_terminology(db: Any) -> int:
+    """Idempotently migrate persisted DB documents from Knowledge Plaza / AI Classroom to Knowledge Campus / Temple Classroom."""
+    migrated = 0
+    collections = (
+        "achievements",
+        "labs",
+        "mentor_conversations",
+        "mentor_roadmaps",
+        "reverse_classroom_kb",
+        "reverse_classroom_sessions",
+    )
+    for name in collections:
+        coll = db[name]
+        docs = await coll.find({}).to_list(length=500)
+        for doc in docs:
+            updated = _rewrite_campus_terms(doc)
+            if updated != doc:
+                key_field = "id" if "id" in doc else ("user_id" if "user_id" in doc else "_id")
+                if key_field in doc:
+                    patch = {k: v for k, v in updated.items() if k != "_id"}
+                    await coll.update_one({key_field: doc[key_field]}, {"$set": patch})
+                    migrated += 1
+    return migrated

@@ -58,7 +58,7 @@ export function mapBackendRouteToCampus(route: string): string {
   if (clean === '/labs/cs' || clean === '/labs/aiml') return '/classroom/progress'
   if (clean.startsWith('/labs/tech/')) return '/labs/map/backend'
   if (clean.startsWith('/labs/workspace/')) return clean
-  if (clean.startsWith('/reverse-classroom') || clean.startsWith('/classroom') || clean.startsWith('/labs')) {
+  if (clean.startsWith('/reverse-classroom') || clean.startsWith('/temple-classroom') || clean.startsWith('/classroom') || clean.startsWith('/labs')) {
     return clean
   }
   return '/labs'
@@ -82,7 +82,7 @@ export function parseCampusRoute(pathname = window.location.pathname): CampusRou
     return { scene: second as DistrictId, activity: undefined, fromUrl: true }
   }
 
-  if (root === 'classroom') {
+  if (root === 'classroom' || root === 'temple-classroom') {
     return {
       scene: 'learn',
       activity: 'teacher',

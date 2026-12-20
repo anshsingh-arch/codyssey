@@ -93,7 +93,7 @@ async def seed_labs_data(db: Any) -> None:
                 "<script>\n"
                 "  async function loadUsers() {\n"
                 "    const users = await Promise.resolve([\n"
-                "      { name: 'Aarav', active: true },\n"
+                "      { name: 'Ansh', active: true },\n"
                 "      { name: 'Maya', active: true },\n"
                 "      { name: 'Guest', active: false }\n"
                 "    ]);\n"
