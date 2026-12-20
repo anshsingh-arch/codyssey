@@ -1,7 +1,23 @@
 const TOKEN_KEY = 'codyssey.auth.token.v1'
 
-export const API_BASE =
-  (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL || '/api/v1'
+const rawApiBase = (
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL ||
+  '/api/v1'
+).replace(/\/+$/, '')
+
+export const API_BASE = rawApiBase
+
+/**
+ * Derive `/api/learning` base URL from `VITE_API_BASE_URL` so Temple Classroom
+ * works cleanly both locally (Vite proxy) and on Vercel -> Render cross-origin deploys.
+ */
+export const LEARNING_API_BASE = (() => {
+  if (rawApiBase === '/api/v1' || rawApiBase.startsWith('/')) {
+    return '/api/learning'
+  }
+  const originBase = rawApiBase.replace(/\/api\/v1$/i, '')
+  return `${originBase}/api/learning`
+})()
 
 export class ApiError extends Error {
   status: number

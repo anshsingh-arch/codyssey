@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from typing import Any, Dict, List
 from app.db.database import get_db
 from app.schemas.dashboard import DashboardBootstrapResponse, DashboardResponse
-from app.schemas.leaderboard import AchievementItem, LeaderboardEntry
+from app.schemas.leaderboard import AchievementItem, LeaderboardEntry, LeaderboardSummaryResponse
 from app.services.auth_service import get_current_user_optional
 from app.services.dashboard_service import (
     get_dashboard_bootstrap,
@@ -10,6 +10,7 @@ from app.services.dashboard_service import (
     get_leaderboard_entries,
     get_user_achievements,
 )
+from app.services.leaderboard_service import get_leaderboard_summary
 
 progress_router = APIRouter(prefix="/progress", tags=["Progress & Dashboard"])
 leaderboard_router = APIRouter(prefix="/leaderboard", tags=["Leaderboard"])
@@ -45,6 +46,14 @@ async def achievements(
 @leaderboard_router.get("", response_model=List[LeaderboardEntry])
 async def get_leaderboard(db: Any = Depends(get_db)):
     return await get_leaderboard_entries(db)
+
+
+@leaderboard_router.get("/summary", response_model=LeaderboardSummaryResponse)
+async def get_leaderboard_summary_endpoint(
+    db: Any = Depends(get_db),
+    current_user: Dict[str, Any] = Depends(get_current_user_optional),
+):
+    return await get_leaderboard_summary(db, current_user)
 
 
 @users_router.get("/profile")

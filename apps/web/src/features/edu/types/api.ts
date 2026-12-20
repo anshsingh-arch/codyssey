@@ -187,8 +187,70 @@ export interface LeaderboardEntry {
   avatar_initials: string;
   level: number;
   xp: number;
+  total_xp?: number;
+  weekly_xp?: number;
   problems_solved: number;
   streak_days: number;
+}
+
+export interface LeaderboardComparisonSlot {
+  rank: number;
+  user_id: string;
+  username: string;
+  full_name: string;
+  avatar_initials: string;
+  xp: number;
+  problems_solved: number;
+  xp_gap: number;
+  percent_of_target: number;
+}
+
+export interface UserStandingSummary {
+  user_id: string;
+  username: string;
+  full_name: string;
+  avatar_initials: string;
+  rank: number;
+  total_learners: number;
+  percentile: number;
+  xp: number;
+  level: number;
+  problems_solved: number;
+  streak_days: number;
+  in_top_three: boolean;
+  xp_behind_top_3: number;
+  xp_behind_leader: number;
+  xp_lead_over_cutoff: number;
+  estimated_challenges_to_top_3: number;
+  vs_top_three: LeaderboardComparisonSlot[];
+}
+
+export interface LeaderboardBoardSnapshot {
+  period: "weekly" | "overall" | string;
+  label: string;
+  date_range: string;
+  top_performer: LeaderboardEntry | null;
+  top_three: LeaderboardEntry[];
+  entries: LeaderboardEntry[];
+  me: UserStandingSummary;
+}
+
+export interface WeeklyChampionRecord {
+  week_key: string;
+  week_label: string;
+  date_range: string;
+  is_current: boolean;
+  top_performer: LeaderboardEntry;
+  top_three: LeaderboardEntry[];
+  entries: LeaderboardEntry[];
+  me: UserStandingSummary;
+}
+
+export interface LeaderboardSummaryResponse {
+  current_week_key: string;
+  overall: LeaderboardBoardSnapshot;
+  weekly: LeaderboardBoardSnapshot;
+  weekly_history: WeeklyChampionRecord[];
 }
 
 export type ProjectDifficulty = "Beginner" | "Intermediate" | "Advanced" | "Expert";
@@ -273,7 +335,7 @@ export interface LabDetail extends LabListItem {
   language: string;
   hints: string[];
   tasks: LabTask[];
-  sample_data?: Record<string, any> | null;
+  sample_data?: Record<string, unknown> | null;
 }
 
 export interface LabSubmitResponse {
@@ -291,7 +353,7 @@ export interface DatabaseQueryResponse {
   success: boolean;
   engine: string;
   columns: string[];
-  rows: Record<string, any>[];
+  rows: Record<string, unknown>[];
   raw_output: string;
   execution_time_ms: number;
   error?: string | null;

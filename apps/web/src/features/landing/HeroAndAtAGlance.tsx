@@ -20,7 +20,7 @@ const FLIGHT_STAGES = [
     stage: 'STAGE 01',
     title: 'Temple Classroom',
     description:
-      'Concepts taught step by step by Astra in the 3D campus. No lecture dumps.',
+      'AI-ranked YouTube courses in your preferred language with handwritten study notes and transcripts.',
     Icon: Landmark,
     href: '#campus',
     signature: false,

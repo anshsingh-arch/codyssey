@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 from typing import Any, Dict, List, Optional
 from app.schemas.auth import UserPublic
-from app.schemas.leaderboard import AchievementItem, LeaderboardEntry
+from app.schemas.leaderboard import AchievementItem, LeaderboardEntry, LeaderboardSummaryResponse
 from app.schemas.project import ProjectListItem
 
 
@@ -93,3 +93,4 @@ class DashboardBootstrapResponse(BaseModel):
     achievements: List[AchievementItem] = []
     projects: List[ProjectListItem] = []
     leaderboard: List[LeaderboardEntry] = []
+    leaderboard_summary: Optional[LeaderboardSummaryResponse] = None

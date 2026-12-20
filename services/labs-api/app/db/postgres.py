@@ -15,6 +15,7 @@ COLLECTION_KEY_FIELDS: Dict[str, str] = {
     "users": "id",
     "user_progress": "user_id",
     "leaderboard_entries": "user_id",
+    "weekly_leaderboard_snapshots": "week_key",
     "coding_problems": "id",
     "projects": "id",
     "labs": "id",
@@ -28,6 +29,8 @@ COLLECTION_KEY_FIELDS: Dict[str, str] = {
     "mentor_conversations": "user_id",
     "mentor_roadmaps": "user_id",
     "learning_attempts": "id",
+    "courses": "id",
+    "user_files": "id",
 }
 
 SCHEMA_DDL = """
@@ -45,6 +48,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_codyssey_docs_coll_key
     WHERE doc_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_codyssey_docs_payload_gin
     ON codyssey_documents USING GIN (payload);
+CREATE INDEX IF NOT EXISTS idx_codyssey_docs_user_id
+    ON codyssey_documents (collection, (payload->>'user_id'))
+    WHERE payload ? 'user_id';
+CREATE INDEX IF NOT EXISTS idx_codyssey_docs_email
+    ON codyssey_documents (collection, (payload->>'email'))
+    WHERE payload ? 'email';
+CREATE INDEX IF NOT EXISTS idx_codyssey_docs_username
+    ON codyssey_documents (collection, (payload->>'username'))
+    WHERE payload ? 'username';
+CREATE INDEX IF NOT EXISTS idx_codyssey_docs_updated_at
+    ON codyssey_documents (collection, updated_at DESC);
+ALTER TABLE codyssey_documents ENABLE ROW LEVEL SECURITY;
 """
 
 
@@ -295,14 +310,36 @@ class PostgresJSONBDatabase:
         self._collections: Dict[str, PostgresJSONBCollection] = {}
 
     @classmethod
-    async def create(cls, dsn: str, *, min_size: int = 2, max_size: int = 15) -> "PostgresJSONBDatabase":
+    async def create(
+        cls,
+        dsn: str,
+        *,
+        min_size: int = 1,
+        max_size: int = 10,
+        ssl_mode: str = "auto",
+    ) -> "PostgresJSONBDatabase":
         import asyncpg  # type: ignore[import-not-found]
+        from urllib.parse import urlparse
 
+        parsed = urlparse(dsn)
+        host = (parsed.hostname or "").lower()
+        is_local = host in ("", "localhost", "127.0.0.1", "postgres", "db")
+        mode = (ssl_mode or "auto").lower().strip()
+        ssl_arg: Any = None
+        if mode == "require" or (mode == "auto" and not is_local) or "sslmode=require" in dsn.lower():
+            ssl_arg = "require"
+        elif mode == "disable":
+            ssl_arg = False
+
+        # statement_cache_size=0 is mandatory for Supabase Supavisor Transaction Pooler (port 6543)
         pool = await asyncpg.create_pool(
             dsn=dsn,
             min_size=min_size,
             max_size=max_size,
-            command_timeout=15.0,
+            command_timeout=20.0,
+            timeout=15.0,
+            statement_cache_size=0,
+            ssl=ssl_arg,
         )
         instance = cls(pool)
         await instance.init_schema()
@@ -443,6 +480,23 @@ class PostgresJSONBDatabase:
                 lb_doc["problems_solved"] = max(
                     int(lb_doc.get("problems_solved", 0)),
                     len(prog_doc.get("solved_problem_ids", [])),
+                )
+                iso_year, iso_week, _ = now.isocalendar()
+                week_key = f"{iso_year}-W{iso_week:02d}"
+                prev_week_xp = (
+                    int(lb_doc.get("weekly_xp", 0))
+                    if lb_doc.get("weekly_period_key") == week_key
+                    else 0
+                )
+                prev_week_solved = (
+                    int(lb_doc.get("weekly_problems_solved", 0))
+                    if lb_doc.get("weekly_period_key") == week_key
+                    else 0
+                )
+                lb_doc["weekly_period_key"] = week_key
+                lb_doc["weekly_xp"] = prev_week_xp + credited
+                lb_doc["weekly_problems_solved"] = prev_week_solved + (
+                    1 if (add_solved_problem and not already_done) else 0
                 )
                 if lb_row:
                     await conn.execute(

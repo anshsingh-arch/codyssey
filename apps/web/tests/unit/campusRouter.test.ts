@@ -12,12 +12,16 @@ describe('campusRouter', () => {
     expect(isLandingRoute('/')).toBe(true)
     expect(isDashboardRoute('/')).toBe(false)
     expect(isDashboardRoute('/dashboard')).toBe(true)
+    expect(isDashboardRoute('/courses')).toBe(true)
     expect(isDashboardRoute('/analytics')).toBe(true)
     expect(isDashboardRoute('/reports')).toBe(true)
+    expect(isDashboardRoute('/leaderboard')).toBe(true)
     expect(isDashboardRoute('/campus')).toBe(false)
     expect(isDashboardRoute('/labs')).toBe(false)
+    expect(parseDashboardTab('/courses')).toBe('courses')
     expect(parseDashboardTab('/analytics')).toBe('analytics')
     expect(parseDashboardTab('/reports')).toBe('reports')
+    expect(parseDashboardTab('/leaderboard')).toBe('leaderboard')
     expect(parseDashboardTab('/dashboard')).toBe('all')
   })
 
@@ -75,6 +79,11 @@ describe('campusRouter', () => {
       scene: 'learn',
       activity: 'teacher',
       classroomTab: 'progress',
+    })
+    expect(parseCampusRoute('/classroom/courses')).toMatchObject({
+      scene: 'learn',
+      activity: 'teacher',
+      classroomTab: 'courses',
     })
     expect(parseCampusRoute('/arena/dsa/two-sum')).toMatchObject({
       scene: 'compete',

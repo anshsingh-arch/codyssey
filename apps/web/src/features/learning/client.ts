@@ -1,4 +1,4 @@
-import { getAuthHeaders } from '../edu/apiClient'
+import { getAuthHeaders, LEARNING_API_BASE } from '../edu/apiClient'
 
 export interface Progress {
   checks: string[]
@@ -41,7 +41,7 @@ function learner() {
 }
 
 export async function learningRequest<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`/api/learning/${path}`, {
+  const response = await fetch(`${LEARNING_API_BASE}/${path}`, {
     method: body ? 'POST' : 'GET',
     headers: {
       'Content-Type': 'application/json',

@@ -11,7 +11,7 @@ const ArenaBattlePanel = lazy(() => import('../../features/edu/components/ArenaB
 
 const profiles = {
   guide: ['Hikari', 'Step through Campus Gate into Knowledge Campus. From the central National Flag monument, every stone path leads to Temple Classroom, Reverse Classroom, Coding Labs, Coding Battle, and Astra Observatory.'],
-  teacher: ['Sensei', 'Welcome to Temple Classroom. Explore Python concepts or review your learning progress and CS/AI tracks.'],
+  teacher: ['Sensei', 'Welcome to Temple Classroom. Design personalised AI-ranked YouTube courses with handwritten study notes and transcripts, practice Python concepts, or review CS/AI tracks.'],
   lab: ['Kaito', 'Welcome to the Labs. Pick a Backend, Frontend, Database, Full-Stack, or Python coding lab.'],
   student: ['Sora', 'Welcome to the Reverse Classroom. Teach Kabir a topic by voice or text—he will ask follow-up doubts and evaluate your session at the end.'],
   host: ['Ren', 'Welcome to the Coding & Debugging Arena. Take on AI Debugging Duels or DSA Coding Arena challenges.'],

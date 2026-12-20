@@ -18,6 +18,16 @@
 }
 
 * { box-sizing: border-box; }
+html,
+body,
+#root {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+  overscroll-behavior: none;
+  overscroll-behavior-x: none;
+  overscroll-behavior-y: none;
+}
 body { margin: 0; background: #f7e2d4; color: #111111; }
 button, select { font: inherit; }
 

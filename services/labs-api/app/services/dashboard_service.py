@@ -13,6 +13,7 @@ from app.schemas.dashboard import (
 )
 from app.schemas.leaderboard import AchievementItem, LeaderboardEntry
 from app.services.auth_service import _to_user_public
+from app.services.leaderboard_service import current_week_key, get_leaderboard_summary
 
 
 async def get_user_achievements(db: Any, user_id: str) -> List[AchievementItem]:
@@ -42,6 +43,7 @@ async def get_user_achievements(db: Any, user_id: str) -> List[AchievementItem]:
 
 
 async def get_leaderboard_entries(db: Any) -> List[LeaderboardEntry]:
+    active_week = current_week_key()
     docs = await ttl_cache.get_or_load(
         "leaderboard:top25",
         lambda: db["leaderboard_entries"].find({}).sort("xp", -1).limit(25).to_list(length=25),
@@ -56,6 +58,12 @@ async def get_leaderboard_entries(db: Any) -> List[LeaderboardEntry]:
             avatar_initials=d.get("avatar_initials", d["username"][:2].upper()),
             level=d.get("level", 1),
             xp=d.get("xp", 0),
+            total_xp=d.get("xp", 0),
+            weekly_xp=(
+                int(d.get("weekly_xp", 0))
+                if (not d.get("weekly_period_key") or d.get("weekly_period_key") == active_week)
+                else 0
+            ),
             problems_solved=d.get("problems_solved", 0),
             streak_days=d.get("streak_days", 1),
         )
@@ -346,10 +354,11 @@ async def get_dashboard_bootstrap(db: Any, user: Dict[str, Any]) -> DashboardBoo
         get_user_achievements(db, user_id),
         project_service.list_projects(db, user_id),
         get_leaderboard_entries(db),
+        get_leaderboard_summary(db, user),
         return_exceptions=True,
     )
 
-    dash, dev, teach, dbg, achs, projs, lb = results
+    dash, dev, teach, dbg, achs, projs, lb, lb_summary = results
     if isinstance(dash, BaseException):
         raise dash
 
@@ -362,4 +371,5 @@ async def get_dashboard_bootstrap(db: Any, user: Dict[str, Any]) -> DashboardBoo
         achievements=[] if isinstance(achs, BaseException) else achs,
         projects=[] if isinstance(projs, BaseException) else projs,
         leaderboard=[] if isinstance(lb, BaseException) else lb,
+        leaderboard_summary=None if isinstance(lb_summary, BaseException) else lb_summary,
     )

@@ -4,6 +4,7 @@ import type {
   AchievementItem,
   DashboardResponse,
   LeaderboardEntry,
+  LeaderboardSummaryResponse,
   ProjectListItem,
 } from "../types/api";
 import type { DevLabDashboard } from "../types/devlabs";
@@ -19,6 +20,7 @@ export interface DashboardBootstrapResponse {
   achievements: AchievementItem[];
   projects: ProjectListItem[];
   leaderboard: LeaderboardEntry[];
+  leaderboard_summary?: LeaderboardSummaryResponse | null;
 }
 
 export const dashboardService = {
@@ -26,4 +28,6 @@ export const dashboardService = {
     apiRequest<DashboardBootstrapResponse>("/progress/dashboard/bootstrap"),
   getDashboard: () => apiRequest<DashboardResponse>("/progress/dashboard"),
   getLeaderboard: () => apiRequest<LeaderboardEntry[]>("/leaderboard"),
+  getLeaderboardSummary: () =>
+    apiRequest<LeaderboardSummaryResponse>("/leaderboard/summary"),
 };

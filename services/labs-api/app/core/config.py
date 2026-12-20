@@ -7,22 +7,36 @@ class Settings(BaseSettings):
     APP_VERSION: str = "1.0.0"
     API_V1_PREFIX: str = "/api/v1"
 
-    # Database: "sqlite" (persistent local file), "postgres" (PostgreSQL JSONB via asyncpg),
+    # Database: "sqlite" (persistent local file), "postgres" (Supabase/Neon/local PostgreSQL),
     # "mongodb" (Motor/MongoDB), or "memory"
     DATABASE_MODE: str = "sqlite"
     SQLITE_DB_PATH: str = "data/codyssey_labs.sqlite3"
     POSTGRES_DSN: str = ""
+    PG_POOL_MIN_SIZE: int = 1
+    PG_POOL_MAX_SIZE: int = 10
+    PG_SSL_MODE: str = "auto"  # auto | require | disable
     STRICT_DATABASE_MODE: bool = False
     MONGODB_URI: str = "mongodb://localhost:27017"
     MONGODB_DB_NAME: str = "codyssey_labs"
     USE_IN_MEMORY_DB: bool = False
 
+    # Supabase Production Platform (server-side only; never expose service role key)
+    SUPABASE_URL: str = ""
+    SUPABASE_SERVICE_ROLE_KEY: str = ""
+    SUPABASE_JWT_SECRET: str = ""
+    SUPABASE_AVATARS_BUCKET: str = "avatars"
+    SUPABASE_PRIVATE_BUCKET: str = "student-files"
+
     # Server & Environment
     NODE_ENV: str = "development"
     PORT: int = 4000
+    RATE_LIMIT_PER_MINUTE: int = 120
+    AI_RATE_LIMIT_PER_MINUTE: int = 30
+    REQUIRE_AUTH_FOR_WRITES: bool = False
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = ""
     SARVAM_API_KEY: str = ""
+    YOUTUBE_API_KEY: str = ""
 
     # Auth / JWT
     JWT_SECRET_KEY: str = "dev-secret-key-change-in-production"

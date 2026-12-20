@@ -61,7 +61,7 @@ async def award_user_xp(
             extra_progress_set=extra_progress_set,
             xp_event_reason=xp_event_reason,
         )
-        ttl_cache.invalidate("leaderboard:top25")
+        ttl_cache.invalidate("leaderboard:top25", "leaderboard:raw_entries", "leaderboard:weekly_snapshots")
         return result
 
     async with _lock_for(user_id):
@@ -124,6 +124,13 @@ async def award_user_xp(
 
         existing_lb = await db["leaderboard_entries"].find_one({"user_id": user_id}) or {}
         problems_solved = max(int(existing_lb.get("problems_solved", 0)), len(solved_ids))
+        iso_year, iso_week, _ = now.isocalendar()
+        week_key = f"{iso_year}-W{iso_week:02d}"
+        same_week = existing_lb.get("weekly_period_key") == week_key
+        prev_weekly_xp = int(existing_lb.get("weekly_xp", 0)) if same_week else 0
+        prev_weekly_solved = int(existing_lb.get("weekly_problems_solved", 0)) if same_week else 0
+        new_weekly_xp = prev_weekly_xp + credited
+        new_weekly_solved = prev_weekly_solved + (1 if (add_solved_problem and not already_done) else 0)
 
         await db["leaderboard_entries"].update_one(
             {"user_id": user_id},
@@ -137,6 +144,9 @@ async def award_user_xp(
                     "level": new_level,
                     "problems_solved": problems_solved,
                     "streak_days": streak_days,
+                    "weekly_period_key": week_key,
+                    "weekly_xp": new_weekly_xp,
+                    "weekly_problems_solved": new_weekly_solved,
                 }
             },
             upsert=True,
@@ -147,7 +157,7 @@ async def award_user_xp(
                 {"user_id": user_id, "amount": credited, "reason": xp_event_reason, "at": now}
             )
 
-        ttl_cache.invalidate("leaderboard:top25")
+        ttl_cache.invalidate("leaderboard:top25", "leaderboard:raw_entries", "leaderboard:weekly_snapshots")
         return {
             "xp_awarded": credited,
             "xp": new_xp,

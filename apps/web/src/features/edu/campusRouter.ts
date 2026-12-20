@@ -15,14 +15,14 @@ export interface CampusRoute {
   rcSessionId?: string
   arenaTab?: 'debugging' | 'dsa'
   arenaItemId?: string
-  classroomTab?: 'sensei' | 'progress'
+  classroomTab?: 'sensei' | 'courses' | 'progress'
 }
 
 const VALID_ZONES = new Set<LabZoneId>(['backend', 'frontend', 'database', 'fullstack', 'dsa'])
 const VALID_DISTRICTS = new Set<DistrictId>(['learn', 'practice', 'teach', 'compete'])
-const DASHBOARD_PATHS = new Set(['/dashboard', '/analytics', '/reports'])
+const DASHBOARD_PATHS = new Set(['/dashboard', '/courses', '/analytics', '/reports', '/leaderboard'])
 
-export type DashboardTab = 'all' | 'analytics' | 'reports'
+export type DashboardTab = 'all' | 'courses' | 'analytics' | 'reports' | 'leaderboard'
 
 export function isLandingRoute(pathname = window.location.pathname): boolean {
   const clean = pathname.replace(/\/+$/, '') || '/'
@@ -36,8 +36,10 @@ export function isDashboardRoute(pathname = window.location.pathname): boolean {
 
 export function parseDashboardTab(pathname = window.location.pathname): DashboardTab {
   const clean = pathname.replace(/\/+$/, '') || '/'
+  if (clean === '/courses') return 'courses'
   if (clean === '/analytics') return 'analytics'
   if (clean === '/reports') return 'reports'
+  if (clean === '/leaderboard') return 'leaderboard'
   return 'all'
 }
 
@@ -83,11 +85,17 @@ export function parseCampusRoute(pathname = window.location.pathname): CampusRou
   }
 
   if (root === 'classroom' || root === 'temple-classroom') {
+    const tab =
+      second === 'progress'
+        ? 'progress'
+        : second === 'courses'
+          ? 'courses'
+          : 'sensei'
     return {
       scene: 'learn',
       activity: 'teacher',
       fromUrl: true,
-      classroomTab: second === 'progress' ? 'progress' : 'sensei',
+      classroomTab: tab,
     }
   }
 

@@ -1,0 +1,86 @@
+# Render Infrastructure Blueprint for CODYSSEY Unified Backend (Singapore region)
+# Co-located with Supabase PostgreSQL (ap-southeast-1 Singapore) for ~1-3ms DB latency
+# and ~75-95ms total RTT for learners in India.
+#
+# Deploy via Render Dashboard -> Blueprints -> New Blueprint Instance -> connect this repo.
+
+services:
+  - type: web
+    name: codyssey-labs-api
+    runtime: docker
+    region: singapore
+    plan: free
+    rootDir: services/labs-api
+    dockerfilePath: ./Dockerfile
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_MODE
+        value: postgres
+      - key: STRICT_DATABASE_MODE
+        value: "true"
+      - key: PG_SSL_MODE
+        value: require
+      - key: PG_POOL_MIN_SIZE
+        value: "1"
+      - key: PG_POOL_MAX_SIZE
+        value: "10"
+      - key: EXECUTION_PROVIDER
+        value: auto
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "120"
+      - key: AI_RATE_LIMIT_PER_MINUTE
+        value: "30"
+      - key: SUPABASE_AVATARS_BUCKET
+        value: avatars
+      - key: SUPABASE_PRIVATE_BUCKET
+        value: student-files
+      # Secrets (populate in Render Dashboard — never commit real values)
+      - key: POSTGRES_DSN
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: YOUTUBE_API_KEY
+        sync: false
+      - key: ONLINECOMPILER_API_KEY
+        sync: false
+      - key: SANDBOX_URL
+        sync: false
+      - key: SANDBOX_TOKEN
+        sync: false
+
+# Optional: Uncomment below if deploying a self-hosted isolated code sandbox container
+# on Render instead of using hosted OnlineCompiler.io (`ONLINECOMPILER_API_KEY`).
+#   - type: pserv
+#     name: codyssey-sandbox
+#     runtime: docker
+#     region: singapore
+#     plan: starter
+#     rootDir: services/sandbox
+#     dockerfilePath: ./Dockerfile
+#     branch: main
+#     autoDeploy: true
+#     envVars:
+#       - key: SANDBOX_QUEUE_BACKEND
+#         value: memory
+#       - key: SANDBOX_MAX_CONCURRENT
+#         value: "4"
+#       - key: SANDBOX_MAX_QUEUE
+#         value: "64"
+#       - key: SANDBOX_TOKEN
+#         sync: false

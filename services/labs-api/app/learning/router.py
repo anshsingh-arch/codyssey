@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from app.core.security import decode_access_token
+from app.services.auth_service import resolve_user_from_token
 from app.db.database import get_db
 from app.learning.coach import choose_explanation
 from app.learning.curriculum import ANSWERS, COACHING, EXERCISE, TOPIC
@@ -60,13 +60,10 @@ async def resolve_learner(request: Request, db: Any) -> Tuple[str, Optional[Dict
     auth_header = request.headers.get("authorization", "")
     if auth_header.lower().startswith("bearer "):
         token = auth_header[7:].strip()
-        user_id = decode_access_token(token) if token else None
-        if not user_id:
-            raise HTTPException(401, "Invalid or expired authentication token.")
-        user_doc = await db["users"].find_one({"id": user_id})
+        user_doc = await resolve_user_from_token(db, token) if token else None
         if not user_doc:
             raise HTTPException(401, "Invalid or expired authentication token.")
-        return f"user:{user_id}", user_doc
+        return f"user:{user_doc['id']}", user_doc
 
     try:
         key = UUID(request.headers.get("x-codyssey-learner", ""), version=None)

@@ -28,6 +28,7 @@ COLLECTIONS = [
     "user_achievements",
     "bookmarks",
     "leaderboard_entries",
+    "weekly_leaderboard_snapshots",
     "devlab_workspaces",
     "devlab_items",
     "devlab_attempts",
@@ -47,6 +48,8 @@ COLLECTIONS = [
     "mentor_roadmaps",
     "learning_checks",
     "learning_attempts",
+    "courses",
+    "user_files",
 ]
 
 
@@ -254,7 +257,12 @@ class DatabaseManager:
 
         if mode == "postgres" and settings.POSTGRES_DSN.strip():
             try:
-                self.db = await PostgresJSONBDatabase.create(settings.POSTGRES_DSN.strip())
+                self.db = await PostgresJSONBDatabase.create(
+                    settings.POSTGRES_DSN.strip(),
+                    min_size=settings.PG_POOL_MIN_SIZE,
+                    max_size=settings.PG_POOL_MAX_SIZE,
+                    ssl_mode=settings.PG_SSL_MODE,
+                )
                 self.active_mode = "postgres"
                 return
             except Exception:

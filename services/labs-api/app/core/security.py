@@ -1,5 +1,7 @@
+from __future__ import annotations
+
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Any, Dict, Optional
 import bcrypt
 from jose import jwt, JWTError
 from app.core.config import settings
@@ -29,10 +31,47 @@ def create_access_token(subject: str, expires_delta: Optional[timedelta] = None)
 
 
 def decode_access_token(token: str) -> Optional[str]:
+    """Decode local Codyssey JWT OR verified Supabase Auth JWT and return subject ID."""
+    claims = decode_token_claims(token)
+    if not claims:
+        return None
+    sub = claims.get("sub")
+    return str(sub) if sub else None
+
+
+def decode_token_claims(token: str) -> Optional[Dict[str, Any]]:
+    """Verify a Bearer JWT against local HS256 secret first, then Supabase Auth JWT secret."""
+    if not token:
+        return None
+
+    # 1. Local Codyssey HS256 JWT
     try:
         payload = jwt.decode(
-            token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM]
+            token,
+            settings.JWT_SECRET_KEY,
+            algorithms=[settings.JWT_ALGORITHM],
+            options={"verify_aud": False},
         )
-        return payload.get("sub")
+        if payload.get("sub"):
+            payload["_provider"] = "local"
+            return payload
     except JWTError:
-        return None
+        pass
+
+    # 2. Supabase Auth HS256 JWT (issued by Supabase GoTrue)
+    supa_secret = (settings.SUPABASE_JWT_SECRET or "").strip()
+    if supa_secret:
+        try:
+            payload = jwt.decode(
+                token,
+                supa_secret,
+                algorithms=["HS256"],
+                audience="authenticated",
+            )
+            if payload.get("sub"):
+                payload["_provider"] = "supabase"
+                return payload
+        except JWTError:
+            pass
+
+    return None

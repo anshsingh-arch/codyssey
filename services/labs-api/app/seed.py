@@ -1,6 +1,212 @@
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Dict, List
 from app.core.security import get_password_hash
+from app.services.leaderboard_service import current_week_key, week_window_info
+
+
+def _build_seed_leaderboard_cohort(active_week_key: str) -> List[Dict[str, Any]]:
+    return [
+        {
+            "user_id": "usr_student_02",
+            "username": "maya_lin",
+            "full_name": "Maya Lin",
+            "avatar_initials": "ML",
+            "level": 6,
+            "xp": 1420,
+            "problems_solved": 18,
+            "streak_days": 14,
+            "weekly_period_key": active_week_key,
+            "weekly_xp": 340,
+            "weekly_problems_solved": 5,
+        },
+        {
+            "user_id": "usr_student_03",
+            "username": "liam_k",
+            "full_name": "Liam Kowalski",
+            "avatar_initials": "LK",
+            "level": 5,
+            "xp": 1150,
+            "problems_solved": 14,
+            "streak_days": 11,
+            "weekly_period_key": active_week_key,
+            "weekly_xp": 290,
+            "weekly_problems_solved": 4,
+        },
+        {
+            "user_id": "usr_student_05",
+            "username": "rohan_k",
+            "full_name": "Rohan Kulkarni",
+            "avatar_initials": "RK",
+            "level": 5,
+            "xp": 1060,
+            "problems_solved": 12,
+            "streak_days": 8,
+            "weekly_period_key": active_week_key,
+            "weekly_xp": 420,
+            "weekly_problems_solved": 6,
+        },
+        {
+            "user_id": "usr_student_01",
+            "username": "ansh_dev",
+            "full_name": "Ansh Singh",
+            "avatar_initials": "AS",
+            "level": 4,
+            "xp": 890,
+            "problems_solved": 2,
+            "streak_days": 9,
+            "weekly_period_key": active_week_key,
+            "weekly_xp": 215,
+            "weekly_problems_solved": 3,
+        },
+        {
+            "user_id": "usr_student_06",
+            "username": "nadia_o",
+            "full_name": "Nadia Okafor",
+            "avatar_initials": "NO",
+            "level": 4,
+            "xp": 780,
+            "problems_solved": 10,
+            "streak_days": 7,
+            "weekly_period_key": active_week_key,
+            "weekly_xp": 195,
+            "weekly_problems_solved": 3,
+        },
+        {
+            "user_id": "usr_student_04",
+            "username": "zara_patel",
+            "full_name": "Zara Patel",
+            "avatar_initials": "ZP",
+            "level": 3,
+            "xp": 640,
+            "problems_solved": 8,
+            "streak_days": 5,
+            "weekly_period_key": active_week_key,
+            "weekly_xp": 160,
+            "weekly_problems_solved": 2,
+        },
+        {
+            "user_id": "usr_student_07",
+            "username": "devika_r",
+            "full_name": "Devika Rao",
+            "avatar_initials": "DR",
+            "level": 3,
+            "xp": 520,
+            "problems_solved": 6,
+            "streak_days": 4,
+            "weekly_period_key": active_week_key,
+            "weekly_xp": 140,
+            "weekly_problems_solved": 2,
+        },
+        {
+            "user_id": "usr_student_08",
+            "username": "ethan_b",
+            "full_name": "Ethan Brooks",
+            "avatar_initials": "EB",
+            "level": 2,
+            "xp": 410,
+            "problems_solved": 5,
+            "streak_days": 3,
+            "weekly_period_key": active_week_key,
+            "weekly_xp": 110,
+            "weekly_problems_solved": 1,
+        },
+        {
+            "user_id": "usr_student_09",
+            "username": "ananya_m",
+            "full_name": "Ananya Menon",
+            "avatar_initials": "AM",
+            "level": 2,
+            "xp": 365,
+            "problems_solved": 4,
+            "streak_days": 4,
+            "weekly_period_key": active_week_key,
+            "weekly_xp": 95,
+            "weekly_problems_solved": 2,
+        },
+        {
+            "user_id": "usr_student_10",
+            "username": "kabir_s",
+            "full_name": "Kabir Sharma",
+            "avatar_initials": "KS",
+            "level": 2,
+            "xp": 310,
+            "problems_solved": 4,
+            "streak_days": 3,
+            "weekly_period_key": active_week_key,
+            "weekly_xp": 80,
+            "weekly_problems_solved": 1,
+        },
+        {
+            "user_id": "usr_student_11",
+            "username": "sofia_c",
+            "full_name": "Sofia Chen",
+            "avatar_initials": "SC",
+            "level": 2,
+            "xp": 265,
+            "problems_solved": 3,
+            "streak_days": 2,
+            "weekly_period_key": active_week_key,
+            "weekly_xp": 65,
+            "weekly_problems_solved": 1,
+        },
+        {
+            "user_id": "usr_student_12",
+            "username": "arjun_n",
+            "full_name": "Arjun Nair",
+            "avatar_initials": "AN",
+            "level": 1,
+            "xp": 210,
+            "problems_solved": 2,
+            "streak_days": 2,
+            "weekly_period_key": active_week_key,
+            "weekly_xp": 50,
+            "weekly_problems_solved": 1,
+        },
+    ]
+
+
+def _build_weekly_history_snapshots(now: datetime) -> List[Dict[str, Any]]:
+    week1_key, _ = week_window_info(now, weeks_ago=1)
+    week2_key, _ = week_window_info(now, weeks_ago=2)
+    week3_key, _ = week_window_info(now, weeks_ago=3)
+    return [
+        {
+            "week_key": week1_key,
+            "weeks_ago": 1,
+            "entries": [
+                {"user_id": "usr_student_02", "username": "maya_lin", "full_name": "Maya Lin", "avatar_initials": "ML", "level": 6, "xp": 1080, "weekly_xp": 395, "weekly_problems_solved": 6, "streak_days": 14},
+                {"user_id": "usr_student_05", "username": "rohan_k", "full_name": "Rohan Kulkarni", "avatar_initials": "RK", "level": 4, "xp": 640, "weekly_xp": 310, "weekly_problems_solved": 5, "streak_days": 8},
+                {"user_id": "usr_student_03", "username": "liam_k", "full_name": "Liam Kowalski", "avatar_initials": "LK", "level": 5, "xp": 860, "weekly_xp": 275, "weekly_problems_solved": 4, "streak_days": 11},
+                {"user_id": "usr_student_01", "username": "ansh_dev", "full_name": "Ansh Singh", "avatar_initials": "AS", "level": 4, "xp": 675, "weekly_xp": 230, "weekly_problems_solved": 3, "streak_days": 7},
+                {"user_id": "usr_student_06", "username": "nadia_o", "full_name": "Nadia Okafor", "avatar_initials": "NO", "level": 3, "xp": 585, "weekly_xp": 205, "weekly_problems_solved": 3, "streak_days": 6},
+                {"user_id": "usr_student_04", "username": "zara_patel", "full_name": "Zara Patel", "avatar_initials": "ZP", "level": 3, "xp": 480, "weekly_xp": 150, "weekly_problems_solved": 2, "streak_days": 5},
+            ],
+        },
+        {
+            "week_key": week2_key,
+            "weeks_ago": 2,
+            "entries": [
+                {"user_id": "usr_student_03", "username": "liam_k", "full_name": "Liam Kowalski", "avatar_initials": "LK", "level": 4, "xp": 585, "weekly_xp": 360, "weekly_problems_solved": 5, "streak_days": 9},
+                {"user_id": "usr_student_02", "username": "maya_lin", "full_name": "Maya Lin", "avatar_initials": "ML", "level": 5, "xp": 685, "weekly_xp": 325, "weekly_problems_solved": 5, "streak_days": 10},
+                {"user_id": "usr_student_06", "username": "nadia_o", "full_name": "Nadia Okafor", "avatar_initials": "NO", "level": 3, "xp": 380, "weekly_xp": 260, "weekly_problems_solved": 4, "streak_days": 5},
+                {"user_id": "usr_student_05", "username": "rohan_k", "full_name": "Rohan Kulkarni", "avatar_initials": "RK", "level": 3, "xp": 330, "weekly_xp": 220, "weekly_problems_solved": 3, "streak_days": 5},
+                {"user_id": "usr_student_01", "username": "ansh_dev", "full_name": "Ansh Singh", "avatar_initials": "AS", "level": 3, "xp": 445, "weekly_xp": 195, "weekly_problems_solved": 3, "streak_days": 6},
+                {"user_id": "usr_student_04", "username": "zara_patel", "full_name": "Zara Patel", "avatar_initials": "ZP", "level": 2, "xp": 330, "weekly_xp": 140, "weekly_problems_solved": 2, "streak_days": 4},
+            ],
+        },
+        {
+            "week_key": week3_key,
+            "weeks_ago": 3,
+            "entries": [
+                {"user_id": "usr_student_06", "username": "nadia_o", "full_name": "Nadia Okafor", "avatar_initials": "NO", "level": 2, "xp": 320, "weekly_xp": 320, "weekly_problems_solved": 5, "streak_days": 6},
+                {"user_id": "usr_student_02", "username": "maya_lin", "full_name": "Maya Lin", "avatar_initials": "ML", "level": 4, "xp": 360, "weekly_xp": 295, "weekly_problems_solved": 4, "streak_days": 7},
+                {"user_id": "usr_student_01", "username": "ansh_dev", "full_name": "Ansh Singh", "avatar_initials": "AS", "level": 3, "xp": 250, "weekly_xp": 250, "weekly_problems_solved": 4, "streak_days": 5},
+                {"user_id": "usr_student_03", "username": "liam_k", "full_name": "Liam Kowalski", "avatar_initials": "LK", "level": 3, "xp": 225, "weekly_xp": 225, "weekly_problems_solved": 3, "streak_days": 5},
+                {"user_id": "usr_student_04", "username": "zara_patel", "full_name": "Zara Patel", "avatar_initials": "ZP", "level": 2, "xp": 190, "weekly_xp": 190, "weekly_problems_solved": 3, "streak_days": 4},
+                {"user_id": "usr_student_07", "username": "devika_r", "full_name": "Devika Rao", "avatar_initials": "DR", "level": 2, "xp": 155, "weekly_xp": 155, "weekly_problems_solved": 2, "streak_days": 3},
+            ],
+        },
+    ]
 
 
 async def seed_dev_data(db: Any) -> None:
@@ -70,51 +276,10 @@ async def seed_dev_data(db: Any) -> None:
         if not existing:
             await db["users"].insert_one(u)
 
-    # 2. Seed Leaderboard
-    await db["leaderboard_entries"].insert_many(
-        [
-            {
-                "user_id": "usr_student_02",
-                "username": "maya_lin",
-                "full_name": "Maya Lin",
-                "avatar_initials": "ML",
-                "level": 6,
-                "xp": 1420,
-                "problems_solved": 18,
-                "streak_days": 14,
-            },
-            {
-                "user_id": "usr_student_03",
-                "username": "liam_k",
-                "full_name": "Liam Kowalski",
-                "avatar_initials": "LK",
-                "level": 5,
-                "xp": 1150,
-                "problems_solved": 14,
-                "streak_days": 11,
-            },
-            {
-                "user_id": "usr_student_01",
-                "username": "ansh_dev",
-                "full_name": "Ansh Singh",
-                "avatar_initials": "AS",
-                "level": 4,
-                "xp": 890,
-                "problems_solved": 2,
-                "streak_days": 9,
-            },
-            {
-                "user_id": "usr_student_04",
-                "username": "zara_patel",
-                "full_name": "Zara Patel",
-                "avatar_initials": "ZP",
-                "level": 3,
-                "xp": 640,
-                "problems_solved": 8,
-                "streak_days": 5,
-            },
-        ]
-    )
+    # 2. Seed Leaderboard (overall + current week) & weekly snapshots
+    active_week = current_week_key(now)
+    await db["leaderboard_entries"].insert_many(_build_seed_leaderboard_cohort(active_week))
+    await db["weekly_leaderboard_snapshots"].insert_many(_build_weekly_history_snapshots(now))
 
     # 3. Seed Coding Problems (using stdin/stdout contract so all 4 languages run cleanly in sandbox)
     problems = [
@@ -762,3 +927,31 @@ async def migrate_campus_terminology(db: Any) -> int:
                     await coll.update_one({key_field: doc[key_field]}, {"$set": patch})
                     migrated += 1
     return migrated
+
+
+async def ensure_weekly_leaderboard_seed(db: Any) -> None:
+    """Idempotently enrich existing databases with weekly XP fields and historical snapshots."""
+    now = datetime.now(timezone.utc)
+    active_week = current_week_key(now)
+    cohort = _build_seed_leaderboard_cohort(active_week)
+
+    for entry in cohort:
+        existing = await db["leaderboard_entries"].find_one({"user_id": entry["user_id"]})
+        if existing is None:
+            await db["leaderboard_entries"].insert_one(entry)
+        elif "weekly_xp" not in existing or "weekly_period_key" not in existing:
+            await db["leaderboard_entries"].update_one(
+                {"user_id": entry["user_id"]},
+                {
+                    "$set": {
+                        "weekly_period_key": active_week,
+                        "weekly_xp": entry["weekly_xp"],
+                        "weekly_problems_solved": entry["weekly_problems_solved"],
+                    }
+                },
+            )
+
+    if await db["weekly_leaderboard_snapshots"].count_documents({}) == 0:
+        await db["weekly_leaderboard_snapshots"].insert_many(
+            _build_weekly_history_snapshots(now)
+        )

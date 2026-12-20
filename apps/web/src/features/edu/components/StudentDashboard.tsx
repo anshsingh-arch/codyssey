@@ -1,17 +1,21 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { motion } from 'motion/react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
   BarChart3,
+  BookOpen,
+  Briefcase,
+  ChevronLeft,
   Compass,
   FileText,
   Flame,
+  Home,
   LayoutDashboard,
   LogIn,
   LogOut,
   Menu,
   Play,
   RefreshCw,
+  Sparkles,
   Trophy,
   X,
 } from 'lucide-react'
@@ -24,15 +28,36 @@ import {
   parseDashboardTab,
   type DashboardTab,
 } from '../campusRouter'
-import type { AchievementItem, DashboardResponse, LeaderboardEntry, ProjectListItem } from '../types/api'
+import type {
+  AchievementItem,
+  DashboardResponse,
+  LeaderboardEntry,
+  LeaderboardSummaryResponse,
+  ProjectListItem,
+} from '../types/api'
 import type { DevLabDashboard } from '../types/devlabs'
 import type { TeachingPerformanceDashboard } from '../types/reverseClassroom'
-import type { DebuggingIntelligence, ImprovementPoint } from '../types/debugging'
-import { useReducedMotion } from '../../../world/config/useReducedMotion'
+import type { DebuggingIntelligence } from '../types/debugging'
 import { objectives } from '../../../world/interactions/districtScenes'
+import { LearningSkyline, type SkylineEvent } from './LearningSkyline'
+import { LeaderboardSection } from './LeaderboardSection'
+import { buildFallbackLeaderboardSummary } from './leaderboardData'
+import { buildStudentPerformanceSummary } from './performanceMetrics'
+import { AnalyticsSection } from './AnalyticsSection'
+import { ReportsSection } from './ReportsSection'
+import {
+  DashFillingLine,
+  DashReveal,
+  DashSectionRule,
+} from './DashboardMotion'
+import { PortfolioBuilder } from './PortfolioBuilder'
 import './StudentDashboard.css'
 
-type ActiveView = DashboardTab | 'leaderboard'
+const CourseStudio = lazy(() =>
+  import('./courses/CourseStudio').then((m) => ({ default: m.CourseStudio })),
+)
+
+type ActiveView = DashboardTab | 'portfolio'
 
 const CAMPUS_QUEST_KEY = 'codyssey.exploration.v1'
 
@@ -140,81 +165,11 @@ function readLocalCampusMilestones(): number {
   }
 }
 
-function formatDuration(seconds: number): string {
-  if (!seconds || seconds <= 0) return '0m'
-  const mins = Math.round(seconds / 60)
-  if (mins < 60) return `${mins}m`
-  const hrs = Math.floor(mins / 60)
-  const rem = mins % 60
-  return rem > 0 ? `${hrs}h ${rem}m` : `${hrs}h`
-}
-
 function formatDateLabel(iso?: string | null): string | null {
   if (!iso) return null
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return null
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-}
-
-function SolveTrendChart({ points }: { points: ImprovementPoint[] }) {
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
-
-  if (points.length === 0) {
-    return (
-      <p className="dash-card-desc">
-        Complete debugging challenges in Coding Battle to plot your solve-rate trend.
-      </p>
-    )
-  }
-
-  const width = 420
-  const height = 140
-  const pad = 18
-  const slice = points.slice(-12)
-  const stepX = slice.length > 1 ? (width - pad * 2) / (slice.length - 1) : 0
-
-  const coords = slice.map((pt, idx) => {
-    const x = pad + idx * stepX
-    const y = height - pad - (Math.max(0, Math.min(100, pt.cumulative_solve_rate)) / 100) * (height - pad * 2)
-    return { x, y, pt }
-  })
-
-  const polyline = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ')
-  const activePoint = hoveredIdx !== null ? coords[hoveredIdx] : null
-
-  return (
-    <div className="dash-chart-wrap">
-      {activePoint && (
-        <div className="dash-chart-tip">
-          {activePoint.pt.challenge_title}: {Math.round(activePoint.pt.cumulative_solve_rate)}%
-        </div>
-      )}
-      <svg className="dash-trend-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Debugging solve rate trend">
-        <line x1={pad} y1={height - pad} x2={width - pad} y2={height - pad} stroke="#30251d" strokeOpacity="0.32" strokeWidth="1.5" />
-        <line x1={pad} y1={height / 2} x2={width - pad} y2={height / 2} stroke="#30251d" strokeOpacity="0.16" strokeDasharray="4 4" strokeWidth="1" />
-        <line x1={pad} y1={pad} x2={width - pad} y2={pad} stroke="#30251d" strokeOpacity="0.16" strokeDasharray="4 4" strokeWidth="1" />
-        {coords.length > 1 && (
-          <polyline fill="none" stroke="#ff675f" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" points={polyline} />
-        )}
-        {coords.map((c, idx) => (
-          <circle
-            key={`${c.pt.timestamp}-${idx}`}
-            cx={c.x}
-            cy={c.y}
-            r={hoveredIdx === idx ? 5.5 : 4}
-            fill={c.pt.solved ? '#ffc96d' : '#ff675f'}
-            stroke="#111111"
-            strokeWidth="1.5"
-            style={{ cursor: 'pointer' }}
-            onMouseEnter={() => setHoveredIdx(idx)}
-            onMouseLeave={() => setHoveredIdx(null)}
-          >
-            <title>{`${c.pt.challenge_title}: ${Math.round(c.pt.cumulative_solve_rate)}%`}</title>
-          </circle>
-        ))}
-      </svg>
-    </div>
-  )
 }
 
 async function fetchAllDashboardData() {
@@ -228,13 +183,14 @@ async function fetchAllDashboardData() {
     achs: res.achievements,
     projs: res.projects,
     lb: res.leaderboard,
+    lbSummary: res.leaderboard_summary ?? null,
   }
 }
 
 export default function StudentDashboard() {
-  const reducedMotion = useReducedMotion()
   const [view, setView] = useState<ActiveView>(() => parseDashboardTab())
   const [compactNav, setCompactNav] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [hoveredCell, setHoveredCell] = useState<{ label: string; count: number } | null>(null)
   const [user, setUser] = useState<UserPublic | null>(null)
@@ -245,16 +201,18 @@ export default function StudentDashboard() {
   const [achievements, setAchievements] = useState<AchievementItem[]>([])
   const [projects, setProjects] = useState<ProjectListItem[]>([])
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([])
+  const [leaderboardSummary, setLeaderboardSummary] = useState<LeaderboardSummaryResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [offlinePreview, setOfflinePreview] = useState(false)
 
-  const [authMode, setAuthMode] = useState<'none' | 'login' | 'register'>('none')
+  const [authMode, setAuthMode] = useState<'none' | 'login' | 'register' | 'recover'>('none')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [username, setUsername] = useState('')
   const [fullName, setFullName] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [authError, setAuthError] = useState<string | null>(null)
+  const [authNotice, setAuthNotice] = useState<string | null>(null)
 
   const campusMilestones = useMemo(() => readLocalCampusMilestones(), [])
 
@@ -271,8 +229,10 @@ export default function StudentDashboard() {
       setAchievements(res.achs)
       setProjects(res.projs)
       setLeaderboard(res.lb)
+      setLeaderboardSummary(res.lbSummary)
     } catch {
       setOverview(PREVIEW_DASHBOARD)
+      setLeaderboardSummary(null)
       setOfflinePreview(true)
     } finally {
       setLoading(false)
@@ -292,10 +252,12 @@ export default function StudentDashboard() {
         setAchievements(res.achs)
         setProjects(res.projs)
         setLeaderboard(res.lb)
+        setLeaderboardSummary(res.lbSummary)
       })
       .catch(() => {
         if (cancelled) return
         setOverview(PREVIEW_DASHBOARD)
+        setLeaderboardSummary(null)
         setOfflinePreview(true)
       })
       .finally(() => {
@@ -308,12 +270,25 @@ export default function StudentDashboard() {
 
   useEffect(() => {
     const syncTab = () => setView(parseDashboardTab())
-    const onScroll = () => setCompactNav(window.scrollY > 24)
-    onScroll()
+    let rafId = 0
+    const updateScroll = () => {
+      rafId = 0
+      const y = window.scrollY
+      setCompactNav((prev) => {
+        if (!prev && y > 56) return true
+        if (prev && y < 24) return false
+        return prev
+      })
+    }
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(updateScroll)
+    }
+    updateScroll()
     window.addEventListener('popstate', syncTab)
     window.addEventListener('codyssey:route', syncTab)
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => {
+      if (rafId) window.cancelAnimationFrame(rafId)
       window.removeEventListener('popstate', syncTab)
       window.removeEventListener('codyssey:route', syncTab)
       window.removeEventListener('scroll', onScroll)
@@ -328,7 +303,11 @@ export default function StudentDashboard() {
   }
 
   function selectLeaderboard() {
-    setView('leaderboard')
+    selectTab('leaderboard')
+  }
+
+  function selectPortfolio() {
+    setView('portfolio')
     setDrawerOpen(false)
   }
 
@@ -341,11 +320,23 @@ export default function StudentDashboard() {
     e.preventDefault()
     setSubmitting(true)
     setAuthError(null)
+    setAuthNotice(null)
     try {
+      if (authMode === 'recover') {
+        await authService.recoverPassword(email)
+        setAuthNotice('Password recovery link sent! Check your email inbox.')
+        return
+      }
       if (authMode === 'login') {
         await authService.login(email, password)
       } else {
-        await authService.register({ username, email, full_name: fullName, password })
+        const res = await authService.register({ username, email, full_name: fullName, password })
+        if (res.confirmation_required) {
+          setAuthNotice('Account created! Please confirm your email address, then sign in.')
+          setAuthMode('login')
+          setPassword('')
+          return
+        }
       }
       setAuthMode('none')
       setPassword('')
@@ -409,16 +400,134 @@ export default function StudentDashboard() {
     return { heatmapCells: cells, monthLabels: months, totalRecordedActivities: totalCount }
   }, [overview, devlabs, debugging])
 
+  const skylineEvents = useMemo<SkylineEvent[]>(() => {
+    const list: SkylineEvent[] = []
+    overview?.recently_attempted.forEach((a, idx) => {
+      if (!a.attempted_at) return
+      const passed = /accept|pass|solv/i.test(a.verdict)
+      list.push({
+        id: `arena-${a.slug}-${idx}`,
+        timestamp: a.attempted_at,
+        category: 'arena',
+        title: a.title,
+        detail: `${a.difficulty} · ${a.verdict}`,
+        passed,
+        xp: passed ? 50 : 15,
+      })
+    })
+    devlabs?.recent_attempts.forEach((a, idx) => {
+      if (!a.at) return
+      const cleanTitle = a.key
+        .replace(/[_:/-]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase())
+      list.push({
+        id: `lab-${a.key}-${idx}`,
+        timestamp: a.at,
+        category: 'labs',
+        title: cleanTitle || 'Coding Lab Exercise',
+        detail: `${a.passed}/${a.total} tests passed`,
+        passed: a.all_passed,
+        xp: a.all_passed ? 40 : 15,
+      })
+    })
+    teaching?.recent_sessions?.forEach((s, idx) => {
+      const ts = s.ended_at ?? s.updated_at ?? s.created_at
+      if (!ts) return
+      const score = s.overall_score ?? null
+      const passed = score !== null ? score >= 60 : s.status === 'completed'
+      list.push({
+        id: `teach-${s.id ?? idx}`,
+        timestamp: ts,
+        category: 'teaching',
+        title: s.topic || s.title || 'Reverse Classroom Session',
+        detail: score !== null ? `Score ${Math.round(score)}/100` : s.subject || 'Teaching studio',
+        passed,
+        xp: passed ? 45 : 20,
+      })
+    })
+    debugging?.improvement_trend.forEach((p, idx) => {
+      if (!p.timestamp) return
+      list.push({
+        id: `dbg-${p.challenge_id}-${idx}`,
+        timestamp: p.timestamp,
+        category: 'debugging',
+        title: p.challenge_title,
+        detail: `${Math.round(p.pass_ratio * 100)}% tests · ${p.solved ? 'Solved' : 'In progress'}`,
+        passed: p.solved,
+        xp: p.solved ? 60 : 20,
+      })
+    })
+    return list
+  }, [overview, devlabs, teaching, debugging])
+
   const data = overview ?? PREVIEW_DASHBOARD
   const stats = data.stats
   const xpIntoLevel = stats.xp % 250
   const xpToNext = 250 - xpIntoLevel
   const levelPct = Math.min(100, Math.round((xpIntoLevel / 250) * 100))
-  const unlockedAchievements = achievements.filter((a) => a.unlocked)
   const inProgressProjects = projects.filter((p) => !p.completed)
   const completedProjectsList = projects.filter((p) => p.completed)
   const displayName = data.student_name || user?.full_name || 'Ansh Singh'
+  const displayEmail = user?.email || (data.username ? `${data.username}@codyssey.dev` : 'anshsingh@codyssey.dev')
   const displayHandle = data.username ? `@${data.username}` : user?.email || '@anshsingh'
+  const avatarInitials = useMemo(() => {
+    if (data.avatar_initials && data.avatar_initials.trim().length > 0) {
+      return data.avatar_initials.slice(0, 2).toUpperCase()
+    }
+    const parts = displayName.trim().split(/\s+/)
+    return parts.slice(0, 2).map((p) => p[0]?.toUpperCase() ?? '').join('') || 'AS'
+  }, [data.avatar_initials, displayName])
+
+  const resolvedLeaderboardSummary = useMemo(
+    () =>
+      leaderboardSummary ??
+      buildFallbackLeaderboardSummary(leaderboard, {
+        userId: user?.id,
+        username: data.username,
+        fullName: displayName,
+        avatarInitials,
+        xp: stats.xp,
+        level: stats.level,
+        problemsSolved: stats.problems_solved,
+        streakDays: stats.current_streak_days,
+      }),
+    [
+      leaderboardSummary,
+      leaderboard,
+      user?.id,
+      data.username,
+      displayName,
+      avatarInitials,
+      stats.xp,
+      stats.level,
+      stats.problems_solved,
+      stats.current_streak_days,
+    ],
+  )
+
+  const performanceSummary = useMemo(
+    () =>
+      buildStudentPerformanceSummary({
+        overview: data,
+        email: displayEmail,
+        devlabs,
+        teaching,
+        debugging,
+        achievements,
+        projects,
+        leaderboardSummary: resolvedLeaderboardSummary,
+      }),
+    [
+      data,
+      displayEmail,
+      devlabs,
+      teaching,
+      debugging,
+      achievements,
+      projects,
+      resolvedLeaderboardSummary,
+    ],
+  )
 
   const latestTeachingDate = formatDateLabel(
     teaching?.recent_sessions?.[0]?.ended_at ?? teaching?.recent_sessions?.[0]?.updated_at,
@@ -449,15 +558,6 @@ export default function StudentDashboard() {
             route: `/arena/debugging/${debugging.recommended_next_challenge.id}`,
           }
         : null
-
-  const reveal = (delay = 0) =>
-    reducedMotion
-      ? {}
-      : {
-          initial: { opacity: 0, y: 12 },
-          animate: { opacity: 1, y: 0 },
-          transition: { duration: 0.32, delay, ease: [0.22, 1, 0.36, 1] as const },
-        }
 
   const activityWidget = (
     <div className="dash-card">
@@ -516,8 +616,12 @@ export default function StudentDashboard() {
 
   return (
     <div className="dash-shell">
-      {/* Scroll-shrinking floating top navbar matching LandingPage */}
+      {/* Airbnb-style scroll-shrinking floating top navbar matching LandingPage */}
       <div className={`dash-nav-wrap ${compactNav ? 'is-compact' : ''}`}>
+        <div
+          aria-hidden="true"
+          className={`dash-nav-backdrop ${compactNav ? 'is-visible' : ''}`}
+        />
         <header className="dash-topbar">
           <div className="dash-topbar-left">
             <button
@@ -538,45 +642,6 @@ export default function StudentDashboard() {
               <CodysseyLogo className="dash-brand-logo" variant="light" />
               <span className="dash-brand-title">Codyssey</span>
             </button>
-
-            <nav className="dash-nav-tabs" aria-label="Dashboard sections">
-              <button
-                type="button"
-                className="dash-tab-btn"
-                data-active={view === 'all'}
-                onClick={() => selectTab('all')}
-              >
-                <LayoutDashboard size={15} strokeWidth={1.8} />
-                <span>Overview</span>
-              </button>
-              <button
-                type="button"
-                className="dash-tab-btn"
-                data-active={view === 'reports'}
-                onClick={() => selectTab('reports')}
-              >
-                <FileText size={15} strokeWidth={1.8} />
-                <span>Reports</span>
-              </button>
-              <button
-                type="button"
-                className="dash-tab-btn"
-                data-active={view === 'analytics'}
-                onClick={() => selectTab('analytics')}
-              >
-                <BarChart3 size={15} strokeWidth={1.8} />
-                <span>Analytics</span>
-              </button>
-              <button
-                type="button"
-                className="dash-tab-btn"
-                data-active={view === 'leaderboard'}
-                onClick={selectLeaderboard}
-              >
-                <Trophy size={15} strokeWidth={1.8} />
-                <span>Leaderboard</span>
-              </button>
-            </nav>
           </div>
 
           <div className="dash-topbar-right">
@@ -626,40 +691,226 @@ export default function StudentDashboard() {
           <div className="dash-drawer-backdrop" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
           <aside className="dash-drawer" aria-label="Dashboard navigation">
             <div className="dash-drawer-head">
-              <span className="dash-brand-title">Dashboard</span>
+              <div className="dash-sidebar-profile">
+                <div className="dash-sidebar-avatar" aria-hidden="true">
+                  <span className="dash-sidebar-avatar-text">{avatarInitials}</span>
+                </div>
+                <div className="dash-sidebar-user">
+                  <span className="dash-sidebar-name">{displayName}</span>
+                  <span className="dash-sidebar-email">
+                    Level {stats.level} · {stats.xp.toLocaleString()} XP
+                  </span>
+                </div>
+              </div>
               <button
                 type="button"
-                className="dash-btn-secondary dash-btn-sm"
+                className="dash-drawer-close"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close menu"
               >
-                <X size={16} />
+                <X size={16} strokeWidth={2.2} />
               </button>
             </div>
-            <nav className="dash-drawer-nav">
-              <button type="button" className="dash-tab-btn" data-active={view === 'all'} onClick={() => selectTab('all')}>
-                <LayoutDashboard size={16} strokeWidth={1.8} />
+            <div className="dash-sidebar-divider" aria-hidden="true" />
+            <nav className="dash-sidebar-nav" aria-label="Mobile dashboard sections">
+              <button type="button" className="dash-side-item" data-active={view === 'all'} onClick={() => selectTab('all')}>
+                <LayoutDashboard size={18} strokeWidth={2} />
                 <span>Overview</span>
               </button>
-              <button type="button" className="dash-tab-btn" data-active={view === 'reports'} onClick={() => selectTab('reports')}>
-                <FileText size={16} strokeWidth={1.8} />
+              <button type="button" className="dash-side-item dash-side-campus" onClick={() => goToRoute('/campus')}>
+                <Compass size={18} strokeWidth={2} />
+                <span className="dash-side-label">Campus</span>
+                <span className="dash-side-badge">3D</span>
+              </button>
+              <button type="button" className="dash-side-item" data-active={view === 'courses'} onClick={() => selectTab('courses')}>
+                <BookOpen size={18} strokeWidth={2} />
+                <span className="dash-side-label">Courses</span>
+                <span className="dash-side-badge dash-side-badge-soft">AI</span>
+              </button>
+              <div className="dash-side-gap" aria-hidden="true" />
+              <button type="button" className="dash-side-item" data-active={view === 'reports'} onClick={() => selectTab('reports')}>
+                <FileText size={18} strokeWidth={2} />
                 <span>Reports</span>
               </button>
-              <button type="button" className="dash-tab-btn" data-active={view === 'analytics'} onClick={() => selectTab('analytics')}>
-                <BarChart3 size={16} strokeWidth={1.8} />
+              <button type="button" className="dash-side-item" data-active={view === 'analytics'} onClick={() => selectTab('analytics')}>
+                <BarChart3 size={18} strokeWidth={2} />
                 <span>Analytics</span>
               </button>
-              <button type="button" className="dash-tab-btn" data-active={view === 'leaderboard'} onClick={selectLeaderboard}>
-                <Trophy size={16} strokeWidth={1.8} />
+              <button type="button" className="dash-side-item" data-active={view === 'leaderboard'} onClick={selectLeaderboard}>
+                <Trophy size={18} strokeWidth={2} />
                 <span>Leaderboard</span>
               </button>
+              <button type="button" className="dash-side-item" data-active={view === 'portfolio'} onClick={selectPortfolio}>
+                <Briefcase size={18} strokeWidth={2} />
+                <span>Portfolio</span>
+              </button>
             </nav>
+
+            <div className="dash-sidebar-art">
+              <img
+                src="/images/dashboard-pair-coding.jpg"
+                alt="Codyssey learners pair programming together"
+                loading="lazy"
+              />
+            </div>
+
+            <div className="dash-sidebar-divider dash-sidebar-divider-bottom" aria-hidden="true" />
+
+            <button
+              type="button"
+              className="dash-side-item"
+              onClick={() => goToRoute('/')}
+              title="Home"
+            >
+              <Home size={18} strokeWidth={2} />
+              <span>Home</span>
+            </button>
           </aside>
         </>
       )}
 
-      {/* Main Content */}
-      <main className="dash-main">
+      {/* Main Workspace with Collapsible Coral Left Sidebar */}
+      <div className={`dash-layout ${sidebarCollapsed ? 'is-collapsed' : ''}`}>
+        <aside
+          className={`dash-sidebar ${sidebarCollapsed ? 'is-collapsed' : ''}`}
+          aria-label="Dashboard navigation"
+        >
+          <button
+            type="button"
+            className="dash-sidebar-toggle"
+            onClick={() => setSidebarCollapsed((c) => !c)}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!sidebarCollapsed}
+          >
+            <ChevronLeft size={15} strokeWidth={2.5} />
+          </button>
+
+          <div className="dash-sidebar-profile">
+            <div className="dash-sidebar-avatar" aria-hidden="true">
+              <span className="dash-sidebar-avatar-text">{avatarInitials}</span>
+            </div>
+            {!sidebarCollapsed && (
+              <div className="dash-sidebar-user">
+                <span className="dash-sidebar-name">{displayName}</span>
+                <span className="dash-sidebar-email" title={displayEmail}>
+                  Level {stats.level} · {stats.xp.toLocaleString()} XP
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="dash-sidebar-divider" aria-hidden="true" />
+
+          <nav className="dash-sidebar-nav" aria-label="Dashboard sections">
+            <button
+              type="button"
+              className="dash-side-item"
+              data-active={view === 'all'}
+              onClick={() => selectTab('all')}
+              title="Overview"
+            >
+              <LayoutDashboard size={18} strokeWidth={2} />
+              {!sidebarCollapsed && <span className="dash-side-label">Overview</span>}
+            </button>
+            <button
+              type="button"
+              className="dash-side-item dash-side-campus"
+              onClick={() => goToRoute('/campus')}
+              title="3D Campus"
+            >
+              <Compass size={18} strokeWidth={2} />
+              {!sidebarCollapsed && (
+                <>
+                  <span className="dash-side-label">Campus</span>
+                  <span className="dash-side-badge">3D</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              className="dash-side-item"
+              data-active={view === 'courses'}
+              onClick={() => selectTab('courses')}
+              title="AI Courses"
+            >
+              <BookOpen size={18} strokeWidth={2} />
+              {!sidebarCollapsed && (
+                <>
+                  <span className="dash-side-label">Courses</span>
+                  <span className="dash-side-badge dash-side-badge-soft">AI</span>
+                </>
+              )}
+            </button>
+
+            <div className="dash-side-gap" aria-hidden="true" />
+
+            <button
+              type="button"
+              className="dash-side-item"
+              data-active={view === 'reports'}
+              onClick={() => selectTab('reports')}
+              title="Reports"
+            >
+              <FileText size={18} strokeWidth={2} />
+              {!sidebarCollapsed && <span>Reports</span>}
+            </button>
+            <button
+              type="button"
+              className="dash-side-item"
+              data-active={view === 'analytics'}
+              onClick={() => selectTab('analytics')}
+              title="Analytics"
+            >
+              <BarChart3 size={18} strokeWidth={2} />
+              {!sidebarCollapsed && <span>Analytics</span>}
+            </button>
+            <button
+              type="button"
+              className="dash-side-item"
+              data-active={view === 'leaderboard'}
+              onClick={selectLeaderboard}
+              title="Leaderboard"
+            >
+              <Trophy size={18} strokeWidth={2} />
+              {!sidebarCollapsed && <span>Leaderboard</span>}
+            </button>
+            <button
+              type="button"
+              className="dash-side-item"
+              data-active={view === 'portfolio'}
+              onClick={selectPortfolio}
+              title="Portfolio"
+            >
+              <Briefcase size={18} strokeWidth={2} />
+              {!sidebarCollapsed && <span>Portfolio</span>}
+            </button>
+          </nav>
+
+          {!sidebarCollapsed && (
+            <div className="dash-sidebar-art">
+              <img
+                src="/images/dashboard-pair-coding.jpg"
+                alt="Codyssey learners pair programming together"
+                loading="lazy"
+              />
+            </div>
+          )}
+
+          <div className="dash-sidebar-divider dash-sidebar-divider-bottom" aria-hidden="true" />
+
+          <button
+            type="button"
+            className="dash-side-item"
+            onClick={() => goToRoute('/')}
+            title="Home"
+          >
+            <Home size={18} strokeWidth={2} />
+            {!sidebarCollapsed && <span>Home</span>}
+          </button>
+        </aside>
+
+        {/* Main Content */}
+        <main className={`dash-main ${view === 'all' ? 'dash-main-overview' : ''}`}>
         {loading && !overview && (
           <div className="dash-card" role="status">
             <p className="dash-card-desc">Loading your learning dashboard…</p>
@@ -676,23 +927,27 @@ export default function StudentDashboard() {
           </div>
         )}
 
-        {/* Section 1: Context Header */}
-        <motion.section className="dash-hero" aria-label="Student overview" {...reveal(0)}>
+        {/* Section 1 & 2: Context Header + 4 Stat Cards (Overview only; Analytics/Reports/Leaderboard/Portfolio use dedicated page headers) */}
+        {view === 'all' && (
+          <>
+        <DashReveal as="section" immediate className="dash-hero">
           <div className="dash-hero-copy">
-            <div className="dash-hero-meta">
+            <div className="dash-hero-title-row">
+              <h1 className="dash-hero-title">{displayName}</h1>
               <span className="dash-level-tag">Level {stats.level}</span>
+              <span className="dash-mono dash-section-meta">{displayHandle}</span>
+            </div>
+            <div className="dash-hero-meta">
               <span className="dash-xp-inline">
                 <span className="dash-xp-mini-track" aria-hidden="true">
-                  <span className="dash-xp-mini-fill" style={{ width: `${levelPct}%` }} />
+                  <DashFillingLine ratio={levelPct / 100} tone="coral" delay={0.12} />
                 </span>
                 <span className="dash-mono">{xpIntoLevel}/250 XP</span>
               </span>
-              <span className="dash-mono dash-section-meta">{displayHandle}</span>
+              <p className="dash-hero-sub">
+                {xpToNext} XP to Level {stats.level + 1} · {stats.overall_progress_percent}% overall roadmap progress
+              </p>
             </div>
-            <h1 className="dash-hero-title">{displayName}</h1>
-            <p className="dash-hero-sub">
-              {xpToNext} XP to Level {stats.level + 1} · {stats.overall_progress_percent}% overall roadmap progress
-            </p>
           </div>
 
           <div className="dash-hero-actions">
@@ -714,462 +969,395 @@ export default function StudentDashboard() {
               <span>Enter 3D Campus</span>
             </button>
           </div>
-        </motion.section>
+        </DashReveal>
 
-        {/* Section 2: 4 Clean Stat Cards */}
-        <motion.section className="dash-stats-grid" aria-label="Progress metrics" {...reveal(0.05)}>
-          <div className="dash-stat-card">
-            <span className="dash-stat-label">Total XP</span>
+        {/* Section 2: 4 Clean Interactive Stat Cards */}
+        <DashReveal as="section" delay={0.04} immediate className="dash-stats-grid">
+          <button
+            type="button"
+            className="dash-stat-card dash-stat-card-btn"
+            onClick={() => selectTab('leaderboard')}
+            title="Inspect XP standings in Leaderboard"
+          >
+            <div className="dash-stat-head">
+              <span className="dash-stat-label">Total XP</span>
+              <span className="dash-stat-meta">{xpToNext} XP to Lv {stats.level + 1}</span>
+            </div>
             <span className="dash-stat-value">{stats.xp.toLocaleString()}</span>
-            <span className="dash-stat-meta">{xpToNext} XP to Level {stats.level + 1}</span>
-          </div>
+            <div className="lb-bar-track lb-bar-track-sm" aria-hidden="true">
+              <DashFillingLine ratio={levelPct / 100} tone="amber" delay={0.08} />
+            </div>
+          </button>
 
-          <div className="dash-stat-card">
-            <span className="dash-stat-label">Labs completed</span>
+          <button
+            type="button"
+            className="dash-stat-card dash-stat-card-btn"
+            onClick={() => goToRoute('/labs')}
+            title="Open Coding Labs"
+          >
+            <div className="dash-stat-head">
+              <span className="dash-stat-label">Labs completed</span>
+              <span className="dash-stat-meta">
+                {devlabs ? `${devlabs.stats.exercises_done} exercises` : `${stats.projects_completed}/${stats.total_projects} projects`}
+              </span>
+            </div>
             <span className="dash-stat-value">{stats.lab_completion_percent}%</span>
-            <span className="dash-stat-meta">
-              {devlabs ? `${devlabs.stats.exercises_done} exercises` : `${stats.projects_completed}/${stats.total_projects} projects`}
-            </span>
-          </div>
+            <div className="lb-bar-track lb-bar-track-sm" aria-hidden="true">
+              <DashFillingLine ratio={stats.lab_completion_percent / 100} tone="coral" delay={0.14} />
+            </div>
+          </button>
 
-          <div className="dash-stat-card">
-            <span className="dash-stat-label">Problems solved</span>
+          <button
+            type="button"
+            className="dash-stat-card dash-stat-card-btn"
+            onClick={() => selectTab('analytics')}
+            title="Inspect solve accuracy in Analytics"
+          >
+            <div className="dash-stat-head">
+              <span className="dash-stat-label">Problems solved</span>
+              <span className="dash-stat-meta">Battle Arena</span>
+            </div>
             <span className="dash-stat-value">
               {stats.problems_solved}/{stats.total_problems}
             </span>
-            <span className="dash-stat-meta">Coding Battle Arena</span>
-          </div>
+            <div className="lb-bar-track lb-bar-track-sm" aria-hidden="true">
+              <DashFillingLine
+                ratio={stats.total_problems > 0 ? stats.problems_solved / stats.total_problems : 0}
+                tone="sage"
+                delay={0.2}
+              />
+            </div>
+          </button>
 
-          <div className="dash-stat-card">
-            <span className="dash-stat-label">Current streak</span>
+          <button
+            type="button"
+            className="dash-stat-card dash-stat-card-btn"
+            onClick={() => selectTab('courses')}
+            title="Keep your streak alive in AI Course Studio"
+          >
+            <div className="dash-stat-head">
+              <span className="dash-stat-label">Current streak</span>
+              <span className="dash-stat-meta">Active days</span>
+            </div>
             <span className="dash-stat-value">{stats.current_streak_days}d</span>
-            <span className="dash-stat-meta">Consecutive active days</span>
-          </div>
-        </motion.section>
+            <div className="lb-bar-track lb-bar-track-sm" aria-hidden="true">
+              <DashFillingLine ratio={Math.min(1, stats.current_streak_days / 14)} tone="gradient" delay={0.26} />
+            </div>
+          </button>
+        </DashReveal>
+          </>
+        )}
+
+        {/* COURSES TAB */}
+        {view === 'courses' && (
+          <Suspense
+            fallback={
+              <div className="dash-card" role="status">
+                <p className="dash-card-desc">Loading AI Course Studio…</p>
+              </div>
+            }
+          >
+            <CourseStudio
+              variant="dashboard"
+              onBackToOverview={() => selectTab('all')}
+              onXpEarned={() => void load()}
+            />
+          </Suspense>
+        )}
+
+        {/* PORTFOLIO TAB */}
+        {view === 'portfolio' && (
+          <DashReveal delay={0.04} immediate>
+            <PortfolioBuilder
+              defaultName={displayName}
+              defaultUsername={data.username || 'anshsingh'}
+              avatarInitials={avatarInitials}
+              projects={projects}
+            />
+          </DashReveal>
+        )}
 
         {/* OVERVIEW TAB */}
         {view === 'all' && (
-          <motion.div className="dash-workspace-grid" {...reveal(0.1)}>
-            {/* Left Column: Continue Learning + Active Tracks */}
-            <div className="dash-col">
-              <section className="dash-section" aria-label="Continue learning">
+          <>
+            <DashReveal delay={0.08} tilt immediate>
+              <LearningSkyline
+                events={skylineEvents}
+                currentStreakDays={stats.current_streak_days}
+                onJumpToPractice={() => goToRoute('/labs')}
+              />
+            </DashReveal>
+
+            {/* Clean Balanced 2-Row Below-the-Fold Overview */}
+            <DashReveal delay={0.06} className="dash-ov-row">
+              {/* Row 1 Left: Up Next + Quick AI Course Studio Launch */}
+              <section className="dash-card dash-ov-card" aria-label="Continue learning and custom courses">
                 <div className="dash-section-head">
                   <h2 className="dash-section-title">Up Next</h2>
-                  <span className="dash-section-meta">Pick up where you left off</span>
+                  <span className="dash-badge dash-badge-amber">{data.continue_learning.category}</span>
                 </div>
+                <DashSectionRule accent="amber" />
 
-                {/* Primary Active Module Card */}
-                <div className="dash-card dash-card-featured dash-card-interactive">
-                  <div className="dash-card-top">
-                    <span className="dash-badge dash-badge-amber">{data.continue_learning.category}</span>
-                    <span className="dash-mono dash-section-meta">{data.continue_learning.progress_percent}% complete</span>
-                  </div>
-                  <div>
+                <div className="dash-ov-focus-block">
+                  <div className="dash-ov-focus-head">
                     <h3 className="dash-card-title">{data.continue_learning.title}</h3>
-                    <p className="dash-card-desc" style={{ marginTop: 6 }}>{data.continue_learning.subtitle}</p>
+                    <span className="dash-mono dash-section-meta">{data.continue_learning.progress_percent}%</span>
                   </div>
+                  <p className="dash-card-desc">{data.continue_learning.subtitle}</p>
                   <div className="dash-progress-track">
-                    <div
-                      className="dash-progress-fill"
-                      style={{ width: `${Math.min(100, data.continue_learning.progress_percent)}%` }}
+                    <DashFillingLine
+                      ratio={Math.min(1, data.continue_learning.progress_percent / 100)}
+                      tone="amber"
+                      delay={0.08}
                     />
                   </div>
-                  <div className="dash-row">
+                  <div className="dash-ov-action-row">
                     <button
                       type="button"
-                      className="dash-btn-primary"
+                      className="dash-btn-primary dash-btn-sm"
                       onClick={() => navigateCampusUrl(mapBackendRouteToCampus(data.continue_learning.route))}
                     >
                       <span>Resume module</span>
-                      <ArrowRight size={15} strokeWidth={2} />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Secondary Row: Active Project + Next Practice */}
-                <div className="dash-two-col">
-                  <div className="dash-card dash-card-interactive">
-                    <div className="dash-card-top">
-                      <span className="dash-badge dash-badge-lavender">Project</span>
-                      {inProgressProjects[0] && (
-                        <span className="dash-mono dash-section-meta">
-                          {inProgressProjects[0].best_score > 0
-                            ? `${inProgressProjects[0].best_score}%`
-                            : `+${inProgressProjects[0].xp_reward} XP`}
-                        </span>
-                      )}
-                    </div>
-                    {inProgressProjects[0] ? (
-                      <>
-                        <h3 className="dash-card-title">{inProgressProjects[0].title}</h3>
-                        <p className="dash-card-desc">
-                          {inProgressProjects[0].category} · {inProgressProjects[0].difficulty}
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <h3 className="dash-card-title">Studio Projects</h3>
-                        <p className="dash-card-desc">
-                          {completedProjectsList.length > 0
-                            ? `${completedProjectsList.length} studio projects completed`
-                            : 'Build full-stack projects inside Coding Labs'}
-                        </p>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      className="dash-btn-secondary dash-btn-sm"
-                      onClick={() => goToRoute('/labs/map/fullstack')}
-                    >
-                      <span>Open workspace</span>
                       <ArrowRight size={14} strokeWidth={2} />
                     </button>
-                  </div>
-
-                  <div className="dash-card dash-card-interactive">
-                    <div className="dash-card-top">
-                      <span className="dash-badge dash-badge-coral">Practice</span>
-                      {nextPractice && <span className="dash-mono dash-section-meta">{nextPractice.badge}</span>}
-                    </div>
-                    {nextPractice ? (
-                      <>
-                        <h3 className="dash-card-title">{nextPractice.title}</h3>
-                        <p className="dash-card-desc">{nextPractice.subtitle}</p>
-                      </>
-                    ) : (
-                      <>
-                        <h3 className="dash-card-title">Coding Labs</h3>
-                        <p className="dash-card-desc">Practice backend, frontend, and database debugging</p>
-                      </>
-                    )}
                     <button
                       type="button"
                       className="dash-btn-secondary dash-btn-sm"
                       onClick={() => goToRoute(nextPractice ? nextPractice.route : '/labs')}
                     >
-                      <span>Start practice</span>
+                      <span>{nextPractice ? nextPractice.title : 'Quick Practice'}</span>
                       <ArrowRight size={14} strokeWidth={2} />
                     </button>
                   </div>
                 </div>
+
+                <div className="dash-ov-course-promo">
+                  <div className="dash-ov-promo-copy">
+                    <span className="dash-ov-promo-kicker">
+                      <Sparkles size={14} strokeWidth={2.2} />
+                      <span>AI Course Studio</span>
+                    </span>
+                    <p className="dash-ov-promo-text">
+                      Pick any topic &amp; preferred language for AI-ranked YouTube lessons, handwritten notes, and transcripts.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="dash-btn-primary dash-btn-sm"
+                    onClick={() => selectTab('courses')}
+                  >
+                    <BookOpen size={14} strokeWidth={2} />
+                    <span>Design Course</span>
+                    <ArrowRight size={14} strokeWidth={2} />
+                  </button>
+                </div>
               </section>
 
-              {/* Learning Tracks */}
-              {data.lab_categories.length > 0 && (
-                <section className="dash-section" aria-label="Learning tracks">
-                  <div className="dash-section-head">
-                    <h2 className="dash-section-title">Learning Tracks</h2>
-                    <span className="dash-section-meta">{data.lab_categories.length} tracks</span>
-                  </div>
-                  <div className="dash-track-list">
-                    {data.lab_categories.map((cat) => {
-                      const pct =
-                        cat.total_modules > 0
-                          ? Math.round((cat.completed_modules / cat.total_modules) * 100)
-                          : 0
-                      return (
-                        <button
-                          key={cat.id}
-                          type="button"
-                          className="dash-track-row"
-                          onClick={() => goToRoute(mapBackendRouteToCampus(cat.route))}
-                        >
-                          <div className="dash-track-head">
-                            <span>{cat.name}</span>
-                            <span className="dash-mono dash-section-meta">
-                              {cat.completed_modules}/{cat.total_modules} · {pct}%
-                            </span>
-                          </div>
-                          <div className="dash-progress-track">
-                            <div className="dash-progress-fill" style={{ width: `${pct}%` }} />
-                          </div>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </section>
-              )}
-            </div>
-
-            {/* Right Column: 3D Knowledge Campus + 12-Week Activity */}
-            <div className="dash-col">
-              <section className="dash-section" aria-label="Knowledge Campus">
+              {/* Row 1 Right: 3D Knowledge Campus Portal */}
+              <section className="dash-card dash-card-campus dash-ov-card" aria-label="Knowledge Campus">
                 <div className="dash-section-head">
-                  <h2 className="dash-section-title">Knowledge Campus</h2>
+                  <h2 className="dash-section-title">3D Knowledge Campus</h2>
                   <span className="dash-mono dash-section-meta">
                     {campusMilestones}/{objectives.length} milestones
                   </span>
                 </div>
+                <DashSectionRule accent="coral" />
 
-                <div className="dash-card dash-card-campus dash-card-interactive">
-                  <div>
-                    <h3 className="dash-card-title">Explore the 3D World</h3>
-                    <p className="dash-card-desc" style={{ marginTop: 6 }}>
-                      Jump straight into any campus building or meet Astra at Knowledge Campus Center.
-                    </p>
-                  </div>
+                <p className="dash-card-desc">
+                  Walk straight into Temple Classroom, Reverse Classroom, Coding Labs, or Coding Battle Arena.
+                </p>
 
-                  <div className="dash-district-grid">
-                    {CAMPUS_DISTRICTS.map((d) => (
-                      <button
-                        key={d.id}
-                        type="button"
-                        className="dash-district-chip"
-                        onClick={() => goToRoute(d.route)}
-                      >
-                        <span>{d.label}</span>
-                        <ArrowRight size={13} strokeWidth={2} />
-                      </button>
-                    ))}
-                  </div>
-
-                  <button
-                    type="button"
-                    className="dash-btn-primary"
-                    onClick={() => goToRoute('/campus')}
-                  >
-                    <Compass size={15} strokeWidth={2} />
-                    <span>Enter 3D Campus</span>
-                    <ArrowRight size={15} strokeWidth={2} />
-                  </button>
-                </div>
-              </section>
-
-              {activityWidget}
-            </div>
-          </motion.div>
-        )}
-
-        {/* REPORTS TAB */}
-        {view === 'reports' && (
-          <motion.div className="dash-col" {...reveal(0.08)}>
-            <section className="dash-section" aria-label="Performance reports">
-              <div className="dash-section-head">
-                <h2 className="dash-section-title">Reports &amp; Insights</h2>
-                <span className="dash-section-meta">Performance summaries across campus</span>
-              </div>
-
-              <div className="dash-two-col">
-                <div className="dash-card dash-card-interactive">
-                  <div className="dash-card-top">
-                    <h3 className="dash-card-title">Reverse Classroom</h3>
-                    <span className="dash-badge dash-badge-lavender">
-                      {teaching && teaching.sessions_completed > 0
-                        ? `${Math.round(teaching.average_teaching_score)}/100`
-                        : 'No sessions'}
-                    </span>
-                  </div>
-                  <p className="dash-card-desc">
-                    {teaching
-                      ? `${teaching.sessions_completed} completed sessions · ${latestTeachingDate ?? 'Teaching studio'}`
-                      : 'Teach AI Student Sora to generate your explanation rubric score'}
-                  </p>
-                  <button
-                    type="button"
-                    className="dash-btn-secondary dash-btn-sm"
-                    onClick={() => goToRoute('/reverse-classroom')}
-                  >
-                    <span>Open studio</span>
-                    <ArrowRight size={14} strokeWidth={2} />
-                  </button>
+                <div className="dash-progress-track">
+                  <DashFillingLine
+                    ratio={objectives.length > 0 ? campusMilestones / objectives.length : 0}
+                    tone="coral"
+                    delay={0.1}
+                  />
                 </div>
 
-                <div className="dash-card dash-card-interactive">
-                  <div className="dash-card-top">
-                    <h3 className="dash-card-title">Labs &amp; DSA</h3>
-                    <span className="dash-badge dash-badge-amber">{stats.lab_completion_percent}%</span>
-                  </div>
-                  <p className="dash-card-desc">
-                    {stats.problems_solved}/{stats.total_problems} DSA solved ·{' '}
-                    {devlabs
-                      ? `${devlabs.stats.exercises_done} exercises · ${formatDuration(devlabs.totals.time_spent_s)}`
-                      : 'Active lab progress'}
-                  </p>
-                  <button
-                    type="button"
-                    className="dash-btn-secondary dash-btn-sm"
-                    onClick={() => goToRoute('/labs/progress')}
-                  >
-                    <span>View labs</span>
-                    <ArrowRight size={14} strokeWidth={2} />
-                  </button>
-                </div>
-
-                <div className="dash-card dash-card-interactive">
-                  <div className="dash-card-top">
-                    <h3 className="dash-card-title">Project Milestones</h3>
-                    <span className="dash-badge dash-badge-mint">
-                      {stats.projects_completed}/{stats.total_projects}
-                    </span>
-                  </div>
-                  <p className="dash-card-desc">
-                    {devlabs
-                      ? `${devlabs.stats.milestones_done} milestones completed across full-stack builds`
-                      : 'Track studio and full-stack project milestones'}
-                  </p>
-                  <button
-                    type="button"
-                    className="dash-btn-secondary dash-btn-sm"
-                    onClick={() => goToRoute('/labs/map/fullstack')}
-                  >
-                    <span>View projects</span>
-                    <ArrowRight size={14} strokeWidth={2} />
-                  </button>
-                </div>
-
-                <div className="dash-card dash-card-interactive">
-                  <div className="dash-card-top">
-                    <h3 className="dash-card-title">Debugging Insights</h3>
-                    <span className="dash-badge dash-badge-coral">
-                      {latestDebugDate ?? (debugging ? 'Active' : 'Pending')}
-                    </span>
-                  </div>
-                  <p className="dash-card-desc">
-                    {debugging
-                      ? debugging.insight
-                      : 'Complete debugging battles to unlock targeted diagnostic feedback'}
-                  </p>
-                  <button
-                    type="button"
-                    className="dash-btn-secondary dash-btn-sm"
-                    onClick={() => goToRoute('/arena/debugging')}
-                  >
-                    <span>Open debugging</span>
-                    <ArrowRight size={14} strokeWidth={2} />
-                  </button>
-                </div>
-              </div>
-            </section>
-
-            {achievements.length > 0 && (
-              <section className="dash-section" aria-label="Achievements">
-                <div className="dash-section-head">
-                  <h2 className="dash-section-title">Achievements</h2>
-                  <span className="dash-mono dash-section-meta">
-                    {unlockedAchievements.length}/{achievements.length} unlocked
-                  </span>
-                </div>
-                <div className="dash-achievements-grid">
-                  {achievements.map((ach) => (
-                    <div
-                      key={ach.id}
-                      className="dash-ach-card"
-                      data-unlocked={ach.unlocked}
-                      style={{ opacity: ach.unlocked ? 1 : 0.72 }}
+                <div className="dash-district-grid">
+                  {CAMPUS_DISTRICTS.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      className="dash-district-chip"
+                      onClick={() => goToRoute(d.id === 'learn' ? '/classroom/courses' : d.route)}
                     >
-                      <div className="dash-card-top">
-                        <strong style={{ fontSize: '0.88rem' }}>{ach.title}</strong>
-                        <span className={ach.unlocked ? 'dash-badge dash-badge-mint' : 'dash-badge'}>
-                          {ach.unlocked ? 'Unlocked' : `+${ach.xp_bonus} XP`}
-                        </span>
-                      </div>
-                      <span className="dash-card-desc">{ach.description}</span>
-                    </div>
+                      <span>{d.label}</span>
+                      <ArrowRight size={13} strokeWidth={2} />
+                    </button>
                   ))}
                 </div>
+
+                <button
+                  type="button"
+                  className="dash-btn-primary"
+                  onClick={() => goToRoute('/campus')}
+                >
+                  <Compass size={15} strokeWidth={2} />
+                  <span>Enter 3D Campus</span>
+                  <ArrowRight size={15} strokeWidth={2} />
+                </button>
               </section>
-            )}
-          </motion.div>
-        )}
+            </DashReveal>
 
-        {/* ANALYTICS TAB */}
-        {view === 'analytics' && (
-          <motion.div className="dash-col" {...reveal(0.08)}>
-            <div className="dash-two-col">
-              <div className="dash-card">
-                <div className="dash-card-top">
-                  <h3 className="dash-card-title">Solve-Rate Trend</h3>
-                  <span className="dash-section-meta">Last 12 attempts</span>
+            <DashReveal delay={0.1} className="dash-ov-row">
+              {/* Row 2 Left: Compact 2x2 Learning Tracks Grid */}
+              <section className="dash-card dash-ov-card" aria-label="Learning Tracks">
+                <div className="dash-section-head">
+                  <h2 className="dash-section-title">Learning Tracks</h2>
+                  <span className="dash-section-meta">{data.lab_categories.length} active tracks</span>
                 </div>
-                <SolveTrendChart points={debugging?.improvement_trend ?? []} />
-              </div>
+                <DashSectionRule accent="coral" />
 
-              <div className="dash-card">
-                <div className="dash-card-top">
-                  <h3 className="dash-card-title">Track Completion</h3>
-                  <span className="dash-mono dash-section-meta">{stats.lab_completion_percent}% avg</span>
-                </div>
-                <div className="dash-track-list">
-                  {data.lab_categories.map((cat) => {
+                <div className="dash-ov-tracks-grid">
+                  {data.lab_categories.map((cat, idx) => {
                     const pct =
                       cat.total_modules > 0
                         ? Math.round((cat.completed_modules / cat.total_modules) * 100)
                         : 0
                     return (
-                      <div key={cat.id} style={{ display: 'grid', gap: 6 }}>
+                      <button
+                        key={cat.id}
+                        type="button"
+                        className="dash-track-row"
+                        onClick={() => goToRoute(mapBackendRouteToCampus(cat.route))}
+                      >
                         <div className="dash-track-head">
                           <span>{cat.name}</span>
-                          <span className="dash-mono dash-section-meta">
-                            {cat.completed_modules}/{cat.total_modules} ({pct}%)
-                          </span>
+                          <span className="dash-mono dash-section-meta">{pct}%</span>
                         </div>
+                        <span className="dash-track-sub">
+                          {cat.completed_modules}/{cat.total_modules} modules · {cat.tagline}
+                        </span>
                         <div className="dash-progress-track">
-                          <div className="dash-progress-fill dash-progress-fill-coral" style={{ width: `${pct}%` }} />
+                          <DashFillingLine
+                            ratio={pct / 100}
+                            tone="gradient"
+                            delay={0.05 + idx * 0.05}
+                          />
                         </div>
-                      </div>
+                      </button>
                     )
                   })}
                 </div>
-              </div>
-            </div>
+              </section>
 
-            {activityWidget}
-          </motion.div>
+              {/* Row 2 Right: Interactive Performance Pulse & Quick Links */}
+              <section className="dash-card dash-ov-card" aria-label="Performance pulse and reports">
+                <div className="dash-section-head">
+                  <h2 className="dash-section-title">Performance Pulse</h2>
+                  <span className="dash-badge dash-badge-mint">Grade {performanceSummary.letterGrade}</span>
+                </div>
+                <DashSectionRule accent="amber" />
+
+                <div className="dash-pulse-list">
+                  <button
+                    type="button"
+                    className="dash-pulse-row"
+                    onClick={() => selectTab('leaderboard')}
+                  >
+                    <div>
+                      <strong>Leaderboard Standing</strong>
+                      <span>
+                        Rank #{performanceSummary.overallRank} of {performanceSummary.totalLearners} ·{' '}
+                        {performanceSummary.xpBehindTop3Weekly > 0
+                          ? `${performanceSummary.xpBehindTop3Weekly} XP behind weekly Top 3`
+                          : 'On weekly podium'}
+                      </span>
+                    </div>
+                    <ArrowRight size={15} strokeWidth={2} />
+                  </button>
+
+                  <button
+                    type="button"
+                    className="dash-pulse-row"
+                    onClick={() => selectTab('analytics')}
+                  >
+                    <div>
+                      <strong>3D Mastery Analytics</strong>
+                      <span>
+                        {performanceSummary.overallScore}% composite mastery · {performanceSummary.solveAccuracyPercent}% accuracy
+                      </span>
+                    </div>
+                    <ArrowRight size={15} strokeWidth={2} />
+                  </button>
+
+                  <button
+                    type="button"
+                    className="dash-pulse-row"
+                    onClick={() => selectTab('reports')}
+                  >
+                    <div>
+                      <strong>Official Codyssey Report Card</strong>
+                      <span>Preview full academic summary &amp; download verified PDF</span>
+                    </div>
+                    <ArrowRight size={15} strokeWidth={2} />
+                  </button>
+
+                  <button
+                    type="button"
+                    className="dash-pulse-row"
+                    onClick={() => goToRoute('/labs/map/fullstack')}
+                  >
+                    <div>
+                      <strong>{inProgressProjects[0] ? inProgressProjects[0].title : 'Studio Projects'}</strong>
+                      <span>
+                        {inProgressProjects[0]
+                          ? `${inProgressProjects[0].category} · ${inProgressProjects[0].difficulty}`
+                          : completedProjectsList.length > 0
+                            ? `${completedProjectsList.length} studio projects completed`
+                            : 'Build full-stack projects inside Coding Labs'}
+                      </span>
+                    </div>
+                    <ArrowRight size={15} strokeWidth={2} />
+                  </button>
+                </div>
+              </section>
+            </DashReveal>
+          </>
+        )}
+
+        {/* REPORTS TAB */}
+        {view === 'reports' && (
+          <ReportsSection
+            summary={performanceSummary}
+            devlabs={devlabs}
+            teaching={teaching}
+            debugging={debugging}
+            achievements={achievements}
+            latestTeachingDate={latestTeachingDate}
+            latestDebugDate={latestDebugDate}
+            onOpenAnalytics={() => selectTab('analytics')}
+            onBackToOverview={() => selectTab('all')}
+            onNavigate={(route) => goToRoute(mapBackendRouteToCampus(route))}
+          />
+        )}
+
+        {/* ANALYTICS TAB */}
+        {view === 'analytics' && (
+          <AnalyticsSection
+            summary={performanceSummary}
+            debugging={debugging}
+            teaching={teaching}
+            activityWidget={activityWidget}
+            onOpenReports={() => selectTab('reports')}
+            onBackToOverview={() => selectTab('all')}
+            onNavigate={(route) => goToRoute(mapBackendRouteToCampus(route))}
+          />
         )}
 
         {/* LEADERBOARD TAB */}
         {view === 'leaderboard' && (
-          <motion.section className="dash-section" aria-label="Leaderboard" {...reveal(0.08)}>
-            <div className="dash-section-head">
-              <h2 className="dash-section-title">Leaderboard</h2>
-              <button type="button" className="dash-btn-secondary dash-btn-sm" onClick={() => selectTab('all')}>
-                Back to Overview
-              </button>
-            </div>
-
-            {leaderboard.length === 0 ? (
-              <div className="dash-card">
-                <p className="dash-card-desc">
-                  Leaderboard rankings appear once the backend is connected and learners submit solutions.
-                </p>
-              </div>
-            ) : (
-              <div className="dash-table-wrap">
-                <table className="dash-table">
-                  <thead>
-                    <tr>
-                      <th>Rank</th>
-                      <th>Learner</th>
-                      <th>Level</th>
-                      <th className="dash-table-right">Solved</th>
-                      <th className="dash-table-right">XP</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {leaderboard.slice(0, 15).map((entry) => {
-                      const isMe = entry.username === data.username || entry.user_id === user?.id
-                      return (
-                        <tr key={entry.user_id} data-current={isMe}>
-                          <td className="dash-mono">#{entry.rank}</td>
-                          <td>
-                            <div>{entry.full_name}{isMe ? ' (You)' : ''}</div>
-                            <div className="dash-mono" style={{ fontSize: '0.74rem', color: 'var(--dash-muted)' }}>
-                              @{entry.username}
-                            </div>
-                          </td>
-                          <td className="dash-mono">Lv {entry.level}</td>
-                          <td className="dash-table-right">{entry.problems_solved}</td>
-                          <td className="dash-table-right">{entry.xp.toLocaleString()} XP</td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </motion.section>
+          <LeaderboardSection
+            summary={resolvedLeaderboardSummary}
+            isOfflinePreview={offlinePreview || !leaderboardSummary}
+            onBackToOverview={() => selectTab('all')}
+            onJumpToArena={() => goToRoute('/arena/dsa')}
+          />
         )}
       </main>
+      </div>
 
       {/* Sign In / Register Modal */}
       {authMode !== 'none' && (
@@ -1185,12 +1373,20 @@ export default function StudentDashboard() {
           <form className="dash-auth-card" onSubmit={handleAuthSubmit}>
             <div className="dash-card-top">
               <h2 className="dash-card-title">
-                {authMode === 'login' ? 'Sign in to Codyssey' : 'Create Account'}
+                {authMode === 'login'
+                  ? 'Sign in to Codyssey'
+                  : authMode === 'recover'
+                    ? 'Reset Password'
+                    : 'Create Account'}
               </h2>
               <button
                 type="button"
                 className="dash-btn-secondary dash-btn-sm"
-                onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
+                onClick={() => {
+                  setAuthError(null)
+                  setAuthNotice(null)
+                  setAuthMode(authMode === 'login' ? 'register' : 'login')
+                }}
               >
                 {authMode === 'login' ? 'New account' : 'Have account'}
               </button>
@@ -1211,20 +1407,54 @@ export default function StudentDashboard() {
               Email
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </label>
-            <label>
-              Password
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-            </label>
+            {authMode !== 'recover' && (
+              <label>
+                Password
+                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              </label>
+            )}
+            {authNotice && (
+              <p className="dash-card-desc" role="status" style={{ color: '#1f633d', fontWeight: 600 }}>
+                {authNotice}
+              </p>
+            )}
             {authError && (
               <p className="dash-auth-error" role="alert">
                 {authError}
               </p>
             )}
-            <div className="dash-row">
+            <div className="dash-row" style={{ flexWrap: 'wrap', gap: 8 }}>
               <button type="submit" className="dash-btn-primary" disabled={submitting}>
-                {submitting ? 'Submitting…' : authMode === 'login' ? 'Sign in' : 'Create account'}
+                {submitting
+                  ? 'Submitting…'
+                  : authMode === 'login'
+                    ? 'Sign in'
+                    : authMode === 'recover'
+                      ? 'Send recovery email'
+                      : 'Create account'}
               </button>
-              <button type="button" className="dash-btn-secondary" onClick={() => setAuthMode('none')}>
+              {authMode === 'login' && authService.isSupabaseAuthEnabled() && (
+                <button
+                  type="button"
+                  className="dash-btn-secondary dash-btn-sm"
+                  onClick={() => {
+                    setAuthError(null)
+                    setAuthNotice(null)
+                    setAuthMode('recover')
+                  }}
+                >
+                  Forgot password?
+                </button>
+              )}
+              <button
+                type="button"
+                className="dash-btn-secondary"
+                onClick={() => {
+                  setAuthError(null)
+                  setAuthNotice(null)
+                  setAuthMode('none')
+                }}
+              >
                 Cancel
               </button>
             </div>
